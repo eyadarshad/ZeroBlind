@@ -71,6 +71,8 @@ REQUIRED_FILES = [
     "policy/nftables/hsp-dns.nft",
     "policy/nftables/hsp-app.nft",
     "policy/nftables/hsp-vault.nft",
+    "policy/nftables/hsp-tap.nft",
+    "policy/tetragon/hsp-block-daemon-shells.yaml",
     "policy/selinux/hsp_vault.te",
     "policy/systemd/hsp-portal.service",
     "policy/systemd/hsp-heartbeat.service",
@@ -81,20 +83,43 @@ REQUIRED_FILES = [
     "profiles/roles/role-dns/unbound-hsp.conf",
     "profiles/roles/role-app/hsp-app.container",
     "profiles/roles/role-vault/rsyslog-vault-tls.conf",
+    "profiles/roles/role-vault/vector-vault.toml",
+    "profiles/roles/role-tap/zeek-local.zeek",
+    "profiles/roles/role-db/hsp-pgaudit.conf",
+    "profiles/baseline/laurel-config.toml",
+    "profiles/baseline/laurel-audisp.conf",
+    "profiles/baseline/vector-agent.toml",
+    "profiles/baseline/opencanary.conf",
+    "profiles/baseline/keylime-agent.conf",
     "build/kickstart/hsp-vault.ks",
+    "build/kickstart/hsp-tap.ks",
     "scripts/hsp-heartbeat.py",
     "scripts/hsp-vault-custody.sh",
     "scripts/hsp-vault-sealer.py",
     "scripts/hsp-vault-watchdog.py",
     "scripts/hsp-incident-freeze.py",
     "scripts/hsp-incident.sh",
+    "scripts/hsp-merkle-transparency.py",
+    "scripts/hsp-zeek-exfil-summarizer.py",
+    "scripts/hsp-breach-drill.py",
+    "scripts/hsp-tpm2-keygen.sh",
+    "scripts/hsp-stepca-bootstrap.sh",
+    "scripts/hsp-worm-storage.sh",
+    "scripts/hsp-canary-deploy.sh",
+    "scripts/hsp-hypervisor-contain.sh",
+    "scripts/hsp-keylime-attest.sh",
     "scripts/hsp-portal-server.py",
     "tests/unit/test_flight_recorder.py",
     "ui/package.json",
     "ui/src/App.tsx",
     "ui/src/components/AnimatedBeamTopology.tsx",
+    "ui/src/components/FlightRecorderPanel.tsx",
     "ui/src/components/OpenScapExplorer.tsx",
     "ui/src/components/RolesAndBootcPanel.tsx",
+    "pc-lab/docker-compose.rocky9-cluster.yml",
+    "pc-lab/Start-HSP-Rocky9-Cluster.ps1",
+    "pc-lab/Setup-HSP-HyperV-Lab.ps1",
+    "docs/install/BOOT_ON_THIS_PC_GUIDE.md",
     "scripts/install-hsp.sh",
     "scripts/hsp-pki-init.sh",
     "scripts/hsp-openscap-audit.sh",
@@ -136,6 +161,7 @@ JSON_FILES = [
     "profiles/baseline/control-catalogue.json",
     "profiles/baseline/exceptions.json",
     "profiles/baseline/cve-exceptions.json",
+    "profiles/baseline/opencanary.conf",
     "evidence/schemas/evidence-bundle.schema.json",
 ]
 
@@ -151,6 +177,9 @@ PYTHON_FILES = [
     "scripts/hsp-vault-sealer.py",
     "scripts/hsp-vault-watchdog.py",
     "scripts/hsp-incident-freeze.py",
+    "scripts/hsp-merkle-transparency.py",
+    "scripts/hsp-zeek-exfil-summarizer.py",
+    "scripts/hsp-breach-drill.py",
     "tests/unit/test_flight_recorder.py",
     "tests/verify_project.py",
 ]
@@ -190,7 +219,7 @@ def main():
         except SyntaxError as exc:
             errors.append(f"Python syntax error in {rel}: {exc}")
 
-    for ks_name in ("hsp-gw.ks", "hsp-db.ks", "hsp-mgmt.ks", "hsp-vault.ks"):
+    for ks_name in ("hsp-gw.ks", "hsp-db.ks", "hsp-mgmt.ks", "hsp-vault.ks", "hsp-tap.ks"):
         ks_txt = (ROOT / f"build/kickstart/{ks_name}").read_text(encoding="utf-8")
         for req in (
             "selinux --enforcing",
@@ -244,7 +273,7 @@ def main():
         if "anon" in txt.lower():
             errors.append(f"{rsf} contains insecure anon auth mode")
 
-    for role in ("gw", "mgmt", "db", "build", "idp", "dns", "app", "vault"):
+    for role in ("gw", "mgmt", "db", "build", "idp", "dns", "app", "vault", "tap"):
         nft = (ROOT / f"policy/nftables/hsp-{role}.nft").read_text(encoding="utf-8")
         if "policy drop;" not in nft:
             errors.append(f"nftables policy hsp-{role}.nft missing default-deny policy drop")

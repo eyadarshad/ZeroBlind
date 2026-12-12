@@ -79,6 +79,9 @@ case "$ROLE" in
     app)
         [[ -d /etc/containers/systemd ]] && cp -a /etc/containers/systemd "$STAGE/etc/"
         ;;
+    tap)
+        [[ -d /var/log/zeek ]] && cp -a /var/log/zeek "$STAGE/data/"
+        ;;
     *)
         echo "[HSP-BACKUP] ERROR: Invalid role '$ROLE'." >&2
         exit 64

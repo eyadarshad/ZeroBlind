@@ -1,11 +1,19 @@
 export interface RoleSpec {
-  id: 'gw' | 'db' | 'mgmt' | 'idp' | 'dns' | 'app'
+  id: 'gw' | 'db' | 'mgmt' | 'vault' | 'tap' | 'idp' | 'dns' | 'app'
   badge: string
   name: string
   hostname: string
   mgmtIp: string
   privIp: string
-  trustZone: 'Public Edge' | 'Private Data' | 'Management Bastion' | 'Internal Identity' | 'Internal Core' | 'App Tier'
+  trustZone:
+    | 'Public Edge'
+    | 'Private Data'
+    | 'Management Bastion'
+    | 'Forensic Black Box'
+    | 'Out-of-Band Sensor'
+    | 'Internal Identity'
+    | 'Internal Core'
+    | 'App Tier'
   accent: string
   portsAllowed: string[]
   macPolicy: string
@@ -76,8 +84,38 @@ export const HSP_ROLES: RoleSpec[] = [
     portsAllowed: ['22/tcp (MFA + Mgmt VLAN)', '6514/tcp (mTLS rsyslog)', '1514-1515/tcp (Wazuh)'],
     macPolicy: 'SELinux Enforcing (syslogd_t + hsp_mgmt.te)',
     luksMode: 'LUKS2 + TPM2 PCR7 + Off-Host Escrow',
-    summary: 'Isolated administration jump host, Wazuh FIM/SIEM manager, x509/name mTLS log collector, and immutable backup vault.',
+    summary: 'Isolated administration jump host, Smallstep step-ca SSH/mTLS CA, Keylime TPM2+IMA verifier, and Wazuh SIEM manager.',
     deployCmd: 'sudo bash scripts/install-hsp.sh --role mgmt'
+  },
+  {
+    id: 'vault',
+    badge: 'Role V',
+    name: 'Forensic Flight Recorder',
+    hostname: 'hsp-vault',
+    mgmtIp: '10.20.0.18',
+    privIp: 'Air-Gapped',
+    trustZone: 'Forensic Black Box',
+    accent: '#FF375F',
+    portsAllowed: ['6514/tcp (Ingest-Only X.509-CN mTLS)', 'sshd MASKED (Console 2-of-N FIDO2 Quorum Only)'],
+    macPolicy: 'SELinux Enforcing (hsp_vault.te) + WORM chattr +a/+i',
+    luksMode: 'LUKS2 + TPM2 PCR7 + tpm2-openssl Hardware Sealer',
+    summary: 'Separated from hsp-mgmt. Seals LAUREL/auditd & heartbeats into RFC 6962 C2SP Merkle Transparency Logs + Restic append-only WORM.',
+    deployCmd: 'sudo bash scripts/install-hsp.sh --role vault'
+  },
+  {
+    id: 'tap',
+    badge: 'Role T',
+    name: 'Out-of-Band Zeek Tap',
+    hostname: 'hsp-tap',
+    mgmtIp: '10.20.0.19',
+    privIp: 'Passive SPAN RX',
+    trustZone: 'Out-of-Band Sensor',
+    accent: '#FFD60A',
+    portsAllowed: ['eth1 IP-less Promiscuous RX (0 TX)', '22/tcp (from hsp-mgmt 10.20.0.10 only)'],
+    macPolicy: 'SELinux Enforcing + nftables eth1 L3 drop',
+    luksMode: 'LUKS2 + TPM2 PCR7',
+    summary: 'Mirrors switch traffic out-of-band via Zeek/Suricata to quantify exact exfiltration bytes and prove negative DB blast radius.',
+    deployCmd: 'sudo bash scripts/install-hsp.sh --role tap'
   },
   {
     id: 'idp',

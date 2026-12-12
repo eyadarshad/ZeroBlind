@@ -1,0 +1,36 @@
+# Hardened Server Platform (HSP) — Vector Ingest Collector for hsp-vault (X.509 CN Identity Binding)
+# Installed on hsp-vault (10.20.0.18) when Vector transport is enabled: /etc/vector/vector-vault.toml
+# Extracts the cryptographically verified mTLS client certificate Subject CN via client_metadata_key,
+# preventing any compromised host from spoofing another host's logs or heartbeats.
+
+data_dir = "/var/lib/hsp-vault/vector"
+
+[sources.mtls_ingest]
+type = "socket"
+address = "0.0.0.0:6514"
+mode = "tcp"
+decoding.codec = "json"
+client_metadata_key = "tls_peer"
+tls.enabled = true
+tls.ca_file = "/etc/hsp/tls/hsp-ca.crt"
+tls.crt_file = "/etc/hsp/tls/hsp-vault.crt"
+tls.key_file = "/etc/hsp/tls/hsp-vault.key"
+tls.verify_certificate = true
+
+[transforms.stamp_verified_identity]
+type = "remap"
+inputs = ["mtls_ingest"]
+source = '''
+.vault_receipt_utc = format_timestamp!(now(), format: "%Y-%m-%dT%H:%M:%SZ")
+cert_subject = to_string(.tls_peer.certificate_subject) ?? "CN=unknown"
+parsed_cn = parse_regex(cert_subject, r'CN=(?P<cn>[A-Za-z0-9._-]+)') ?? {"cn": "unknown"}
+.verified_cert_cn = parsed_cn.cn
+.host = split!(to_string!(parsed_cn.cn), ".")[0]
+del(.tls_peer)
+'''
+
+[sinks.vault_ingest_files]
+type = "file"
+inputs = ["stamp_verified_identity"]
+path = "/var/log/hsp-vault/ingest/{{ host }}.jsonl"
+encoding.codec = "json"

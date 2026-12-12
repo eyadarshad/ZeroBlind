@@ -62,6 +62,10 @@ ATTACK_RULES = [
      "TA0005 Defense Evasion", "T1562.001 Stop Telemetry Forwarding", "CRITICAL"),
     (re.compile(r"\bsetenforce\s+(?:0|permissive)\b"),
      "TA0005 Defense Evasion", "T1562.001 Weaken SELinux MAC", "CRITICAL"),
+    (re.compile(r"\bhsp_canary_tripwire\b"),
+     "TA0006 Credential Access", "T1552.001 Canary Honeytoken Tripwire Accessed", "CRITICAL"),
+    (re.compile(r"\bhsp-keylime-revoke\b|\bcritical attestation failure\b"),
+     "TA0005 Defense Evasion", "T1542TPM2/IMA Remote Attestation Integrity Failure", "CRITICAL"),
     (re.compile(r"\bhsp_sudoers\b"),
      "TA0004 Privilege Escalation", "T1548.003 Sudoers Modification", "CRITICAL"),
     (re.compile(r"\bhsp_identity\b"),
@@ -187,6 +191,9 @@ def freeze_pack(args):
     custody_src = vault_dir / "chain-of-custody.jsonl"
     if custody_src.is_file():
         shutil.copy2(custody_src, out_dir / "chain-of-custody.jsonl")
+    merkle_src = vault_dir / "merkle-transparency.json"
+    if merkle_src.is_file():
+        shutil.copy2(merkle_src, out_dir / "merkle-transparency.json")
 
     copied_segments = []
     timeline = []

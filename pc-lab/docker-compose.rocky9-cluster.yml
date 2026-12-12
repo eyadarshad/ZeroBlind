@@ -1,0 +1,200 @@
+# Hardened Server Platform (HSP) — 5-Node Segmented Rocky Linux 9 Cluster (Docker / Podman)
+# Boots real Rocky Linux 9 userland across isolated VLAN networks (<2.5 GB RAM, <3 GB disk):
+#   - hsp-gw    (10.20.0.11 / 10.30.0.11 -> HTTPS Gateway exposed at https://127.0.0.1:8443)
+#   - hsp-db    (10.20.0.20 / 10.30.0.20 -> Zero public port; PostgreSQL private VLAN 30 only)
+#   - hsp-mgmt  (10.20.0.10 -> Collector + Live Liquid Glass Portal at http://127.0.0.1:9443)
+#   - hsp-vault (10.20.0.18 -> Air-gapped Flight Recorder mTLS :6514 + RFC 6962 Merkle Sealer)
+#   - hsp-tap   (10.20.0.19 -> Out-of-Band Zeek Flow Negative-Proof Summarizer)
+
+services:
+  hsp-vault:
+    image: rockylinux:9
+    container_name: hsp-vault
+    hostname: hsp-vault
+    volumes:
+      - ..:/opt/hsp:ro
+      - hsp_pki:/pki:ro
+      - hsp_vault_data:/var/lib/hsp-vault
+      - hsp_vault_ingest:/var/log/hsp-vault/ingest
+    networks:
+      hsp_mgmt_vlan20:
+        ipv4_address: 10.20.0.18
+    command:
+      - /bin/bash
+      - -c
+      - |
+        set -euo pipefail
+        dnf install -y -q rsyslog rsyslog-gnutls openssl python3 gcc make
+        mkdir -p /etc/hsp/tls /etc/hsp-vault/keys /etc/hsp-vault/host-keys /var/log/hsp-vault/ingest /var/lib/hsp-vault/chain /var/lib/hsp/evidence
+        echo "vault" > /etc/hsp/role
+        while [ ! -f /pki/bundles/hsp-vault/tls/hsp-ca.crt ]; do sleep 1; done
+        cp -f /pki/bundles/hsp-vault/tls/* /etc/hsp/tls/
+        cp -f /pki/bundles/hsp-vault/host-keys/*.pub /etc/hsp-vault/host-keys/
+        bash /opt/hsp/scripts/hsp-tpm2-keygen.sh /etc/hsp-vault/keys/vault-online-signing.key /etc/hsp-vault/keys/vault-online-signing.pub /etc/hsp-vault/tpm2-signing.env
+        cp -f /opt/hsp/profiles/roles/role-vault/rsyslog-vault-tls.conf /etc/rsyslog.d/10-hsp-vault-tls.conf
+        rsyslogd
+        while true; do
+          python3 /opt/hsp/scripts/hsp-vault-sealer.py || true
+          python3 /opt/hsp/scripts/hsp-vault-watchdog.py --expected-hosts "hsp-gw,hsp-db,hsp-mgmt,hsp-tap" || true
+          sleep 15
+        done
+
+  hsp-mgmt:
+    image: rockylinux:9
+    container_name: hsp-mgmt
+    hostname: hsp-mgmt
+    ports:
+      - "127.0.0.1:9443:9443"
+    volumes:
+      - ..:/opt/hsp:ro
+      - hsp_pki:/pki
+      - hsp_mgmt_evidence:/var/lib/hsp/evidence
+      - hsp_mgmt_logs:/var/log/hsp/remote
+    networks:
+      hsp_mgmt_vlan20:
+        ipv4_address: 10.20.0.10
+    command:
+      - /bin/bash
+      - -c
+      - |
+        set -euo pipefail
+        dnf install -y -q rsyslog rsyslog-gnutls openssl python3 gcc make openssh-clients
+        bash /opt/hsp/scripts/hsp-pki-init.sh /pki
+        mkdir -p /etc/hsp/tls /etc/hsp/keys /var/lib/hsp/evidence /var/log/hsp/remote /tmp/hsp-build
+        echo "mgmt" > /etc/hsp/role
+        cp -f /opt/hsp/profiles/baseline/*.json /etc/hsp/
+        cp -f /pki/bundles/hsp-mgmt/tls/* /etc/hsp/tls/
+        cp -f /pki/bundles/hsp-mgmt/keys/* /etc/hsp/keys/
+        cp -a /opt/hsp/Makefile /opt/hsp/src /tmp/hsp-build/
+        make -C /tmp/hsp-build all install
+        /usr/local/bin/hsp-ctl --role mgmt --output /var/lib/hsp/evidence/latest-smoke.json || true
+        python3 /opt/hsp/scripts/hsp-breach-drill.py --drill-id LIVE-CLUSTER-BOOT-DRILL --out-dir /var/lib/hsp/evidence || true
+        cp -f /opt/hsp/profiles/roles/role-mgmt/rsyslog-mgmt-tls.conf /etc/rsyslog.d/10-hsp-mgmt-tls.conf
+        rsyslogd
+        (while true; do python3 /opt/hsp/scripts/hsp-heartbeat.py --key /etc/hsp/keys/heartbeat-signing.key || true; sleep 20; done) &
+        exec python3 /opt/hsp/scripts/hsp-portal-server.py --bind 0.0.0.0 --port 9443
+
+  hsp-db:
+    image: rockylinux:9
+    container_name: hsp-db
+    hostname: hsp-db
+    volumes:
+      - ..:/opt/hsp:ro
+      - hsp_pki:/pki:ro
+    networks:
+      hsp_mgmt_vlan20:
+        ipv4_address: 10.20.0.20
+      hsp_priv_vlan30:
+        ipv4_address: 10.30.0.20
+    command:
+      - /bin/bash
+      - -c
+      - |
+        set -euo pipefail
+        dnf install -y -q postgresql-server postgresql rsyslog rsyslog-gnutls openssl python3
+        while [ ! -f /pki/bundles/hsp-db/tls/hsp-ca.crt ]; do sleep 1; done
+        mkdir -p /etc/hsp/tls /etc/hsp/keys /var/log/audit
+        touch /var/log/audit/audit.log
+        echo "db" > /etc/hsp/role
+        cp -f /pki/bundles/hsp-db/tls/* /etc/hsp/tls/
+        cp -f /pki/bundles/hsp-db/keys/* /etc/hsp/keys/
+        chown postgres:postgres /etc/hsp/tls/hsp-db.key /etc/hsp/tls/hsp-db.crt /etc/hsp/tls/hsp-ca.crt
+        su - postgres -c "initdb -D /var/lib/pgsql/data --auth-local=peer --auth-host=scram-sha-256" || true
+        mkdir -p /var/lib/pgsql/data/conf.d
+        cp -f /opt/hsp/profiles/roles/role-db/hsp-postgresql.conf /var/lib/pgsql/data/conf.d/99-hsp.conf
+        cp -f /opt/hsp/profiles/roles/role-db/pg_hba-hsp.conf /var/lib/pgsql/data/pg_hba.conf
+        grep -q "include_dir = 'conf.d'" /var/lib/pgsql/data/postgresql.conf || echo "include_dir = 'conf.d'" >> /var/lib/pgsql/data/postgresql.conf
+        chown -R postgres:postgres /var/lib/pgsql/data
+        su - postgres -c "pg_ctl -D /var/lib/pgsql/data start"
+        cp -f /opt/hsp/profiles/roles/role-mgmt/rsyslog-client-tls.conf /etc/rsyslog.d/90-hsp-forward-tls.conf
+        rsyslogd
+        while true; do
+          python3 /opt/hsp/scripts/hsp-heartbeat.py --key /etc/hsp/keys/heartbeat-signing.key || true
+          sleep 20
+        done
+
+  hsp-gw:
+    image: rockylinux:9
+    container_name: hsp-gw
+    hostname: hsp-gw
+    ports:
+      - "127.0.0.1:8443:443"
+    volumes:
+      - ..:/opt/hsp:ro
+      - hsp_pki:/pki:ro
+    networks:
+      hsp_mgmt_vlan20:
+        ipv4_address: 10.20.0.11
+      hsp_priv_vlan30:
+        ipv4_address: 10.30.0.11
+    command:
+      - /bin/bash
+      - -c
+      - |
+        set -euo pipefail
+        dnf install -y -q nginx rsyslog rsyslog-gnutls openssl python3
+        while [ ! -f /pki/bundles/hsp-gw/tls/hsp-ca.crt ]; do sleep 1; done
+        mkdir -p /etc/hsp/tls /etc/hsp/keys /var/www/hsp-app /var/log/audit
+        touch /var/log/audit/audit.log
+        echo "gw" > /etc/hsp/role
+        cp -f /pki/bundles/hsp-gw/tls/* /etc/hsp/tls/
+        cp -f /pki/bundles/hsp-gw/keys/* /etc/hsp/keys/
+        cp -f /opt/hsp/profiles/roles/role-gw/hsp-tls-hardening.conf /etc/nginx/conf.d/00-hsp-tls-hardening.conf
+        cp -f /opt/hsp/profiles/roles/role-gw/hsp-gateway.conf /etc/nginx/conf.d/hsp-gateway.conf
+        python3 /opt/hsp/profiles/roles/role-gw/hsp-backend.py &
+        nginx
+        cp -f /opt/hsp/profiles/roles/role-mgmt/rsyslog-client-tls.conf /etc/rsyslog.d/90-hsp-forward-tls.conf
+        rsyslogd
+        while true; do
+          python3 /opt/hsp/scripts/hsp-heartbeat.py --key /etc/hsp/keys/heartbeat-signing.key || true
+          sleep 20
+        done
+
+  hsp-tap:
+    image: rockylinux:9
+    container_name: hsp-tap
+    hostname: hsp-tap
+    volumes:
+      - ..:/opt/hsp:ro
+      - hsp_pki:/pki:ro
+    networks:
+      hsp_mgmt_vlan20:
+        ipv4_address: 10.20.0.19
+    command:
+      - /bin/bash
+      - -c
+      - |
+        set -euo pipefail
+        dnf install -y -q rsyslog rsyslog-gnutls openssl python3
+        while [ ! -f /pki/bundles/hsp-tap/tls/hsp-ca.crt ]; do sleep 1; done
+        mkdir -p /etc/hsp/tls /etc/hsp/keys /var/log/zeek /var/log/audit
+        touch /var/log/audit/audit.log
+        echo "tap" > /etc/hsp/role
+        cp -f /pki/bundles/hsp-tap/tls/* /etc/hsp/tls/
+        cp -f /pki/bundles/hsp-tap/keys/* /etc/hsp/keys/
+        cp -f /opt/hsp/profiles/roles/role-mgmt/rsyslog-client-tls.conf /etc/rsyslog.d/90-hsp-forward-tls.conf
+        rsyslogd
+        while true; do
+          python3 /opt/hsp/scripts/hsp-heartbeat.py --key /etc/hsp/keys/heartbeat-signing.key || true
+          sleep 20
+        done
+
+networks:
+  hsp_mgmt_vlan20:
+    driver: bridge
+    ipam:
+      config:
+        - subnet: 10.20.0.0/24
+  hsp_priv_vlan30:
+    driver: bridge
+    internal: true
+    ipam:
+      config:
+        - subnet: 10.30.0.0/24
+
+volumes:
+  hsp_pki:
+  hsp_vault_data:
+  hsp_vault_ingest:
+  hsp_mgmt_evidence:
+  hsp_mgmt_logs:

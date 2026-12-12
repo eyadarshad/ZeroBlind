@@ -44,7 +44,7 @@ check_backup_and_verify_restore() {
     HSP_BACKUP_KEY_FILE="$tmp_key" bash "$ROOT_DIR/scripts/hsp-backup.sh" "$ROLE" "$tmp_bkp"
     enc=$(find "$tmp_bkp" -maxdepth 1 -name '*.enc' -print -quit)
     [[ -n "$enc" ]]
-    ! tar -tzf <(openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -in "$enc" -pass "file:$tmp_key") | grep -q '\.key$'
+    ! tar -tzf <(openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -in "$enc" -pass stdin < "$tmp_key") | grep -q '\.key$'
     HSP_BACKUP_KEY_FILE="$tmp_key" bash "$ROOT_DIR/scripts/hsp-restore.sh" "$enc" --verify-only
 }
 
@@ -73,6 +73,10 @@ elif [[ "$ROLE" == "db" ]]; then
 elif [[ "$ROLE" == "mgmt" ]]; then
     run_gate "Role C: SELinux hsp_mgmt Module Loaded" bash -c 'semodule -l | grep -q hsp_mgmt'
     run_gate "Role C: rsyslog Mutual-TLS Config Valid" rsyslogd -N1
+elif [[ "$ROLE" == "vault" ]]; then
+    run_gate "Role V: SELinux hsp_vault Module Loaded" bash -c 'semodule -l | grep -q hsp_vault'
+    run_gate "Role V: sshd Disabled & Masked on Forensic Vault" bash -c '[[ "$(systemctl is-active sshd || true)" != "active" ]]'
+    run_gate "Role V: Flight Recorder Crypto, Merkle & Breach Drill Suite" python3 "$ROOT_DIR/tests/unit/test_flight_recorder.py"
 fi
 
 TMP_BKP=$(mktemp -d /tmp/hsp-bkp-test.XXXXXX)

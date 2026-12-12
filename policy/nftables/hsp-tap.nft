@@ -1,0 +1,35 @@
+#!/usr/sbin/nft -f
+# Hardened Server Platform (HSP) — Default-Deny nftables Policy
+# Role T: hsp-tap (Out-of-Band Passive Zeek / Suricata Network Flow & PCAP Sensor)
+# eth0 (10.20.0.19): Management SSH from hsp-mgmt (10.20.0.10) ONLY; pushes flows outbound to hsp-vault:6514.
+# eth1 (SPAN / Mirror NIC): Passive IP-less promiscuous capture interface — all routed/input L3 packets dropped.
+
+flush ruleset
+
+define MGMT_BASTION = { 10.20.0.10 }
+
+table inet hsp_filter {
+    chain input {
+        type filter hook input priority 0; policy drop;
+
+        iifname "lo" accept
+        iifname "eth1" drop
+        ct state invalid drop
+        ct state established,related accept
+
+        ip protocol icmp icmp type { echo-request, destination-unreachable } ip saddr 10.20.0.0/24 limit rate 5/second accept
+        ip saddr $MGMT_BASTION tcp dport 22 ct state new limit rate 10/minute accept
+
+        limit rate 5/minute log prefix "HSP_TAP_DROP_IN: " flags all
+        drop
+    }
+
+    chain forward {
+        type filter hook forward priority 0; policy drop;
+    }
+
+    chain output {
+        type filter hook output priority 0; policy accept;
+        oifname "eth1" drop
+    }
+}

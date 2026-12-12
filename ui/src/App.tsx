@@ -5,6 +5,7 @@ import { SAMPLE_OSCAP_RULES, SAMPLE_TELEMETRY, type OscapRule, type TelemetryEve
 import { LiquidGlassCard } from './components/ui/LiquidGlassCard'
 import { NumberTicker, ScrollParallaxColumn } from './components/ui/MotionPrimitives'
 import { AnimatedBeamTopology } from './components/AnimatedBeamTopology'
+import { FlightRecorderPanel } from './components/FlightRecorderPanel'
 import { OpenScapExplorer } from './components/OpenScapExplorer'
 import { RolesAndBootcPanel } from './components/RolesAndBootcPanel'
 
@@ -80,6 +81,7 @@ export function App() {
           <div className="hidden items-center gap-5 text-xs font-medium text-white/70 md:flex">
             <a href="#bento" className="hover:text-white transition-colors">Posture</a>
             <a href="#topology" className="hover:text-white transition-colors">Topology</a>
+            <a href="#flight-recorder" className="hover:text-white transition-colors">Flight Recorder</a>
             <a href="#openscap" className="hover:text-white transition-colors">OpenSCAP</a>
             <a href="#delivery" className="hover:text-white transition-colors">Packer & bootc</a>
           </div>
@@ -143,7 +145,7 @@ export function App() {
                 val: status.oscap_score ?? (status.live ? 0 : 94),
                 suffix: '%'
               },
-              { label: 'Isolated Trust Roles', val: 7, suffix: '' },
+              { label: 'Isolated Trust Roles', val: 8, suffix: '' },
               { label: 'Deploy-to-Evidence', val: 30, suffix: 'm' },
               { label: 'Upstream OS License', val: 0, suffix: '$' }
             ].map((m) => (
@@ -210,9 +212,14 @@ export function App() {
           </ScrollParallaxColumn>
         </section>
 
-        {/* Interactive 6-Role Animated Beam Topology */}
+        {/* Interactive 8-Role Animated Beam Topology */}
         <section id="topology">
           <AnimatedBeamTopology />
+        </section>
+
+        {/* Post-Breach Flight Recorder & RFC 6962 Merkle Transparency Vault */}
+        <section id="flight-recorder">
+          <FlightRecorderPanel />
         </section>
 
         {/* Interactive OpenSCAP Before/After Evidence Explorer */}

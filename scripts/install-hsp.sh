@@ -20,7 +20,7 @@ while [[ $# -gt 0 ]]; do
         --skip-dnf|--skip-apt) SKIP_DNF=1; shift ;;
         --standalone-lab-pki) ALLOW_STANDALONE_PKI=1; shift ;;
         -h|--help)
-            echo "Usage: sudo $0 --role <gw|db|mgmt|vault|idp|dns|app> [--non-interactive] [--skip-dnf] [--standalone-lab-pki]"
+            echo "Usage: sudo $0 --role <gw|db|mgmt|vault|tap|idp|dns|app> [--non-interactive] [--skip-dnf] [--standalone-lab-pki]"
             exit 0 ;;
         *) echo "Unknown option: $1" >&2; exit 64 ;;
     esac
@@ -32,8 +32,8 @@ if [[ $EUID -ne 0 ]]; then
 fi
 
 case "$ROLE" in
-    gw|db|mgmt|vault|idp|dns|app) ;;
-    *) echo "[HSP] ERROR: Invalid role '$ROLE'. Allowed: gw, db, mgmt, vault, idp, dns, app" >&2; exit 64 ;;
+    gw|db|mgmt|vault|tap|idp|dns|app) ;;
+    *) echo "[HSP] ERROR: Invalid role '$ROLE'. Allowed: gw, db, mgmt, vault, tap, idp, dns, app" >&2; exit 64 ;;
 esac
 
 echo "========================================================================"

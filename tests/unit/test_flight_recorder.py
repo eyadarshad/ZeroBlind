@@ -329,7 +329,40 @@ def main():
                 check=True,
             )
 
-    print("[HSP-FLIGHT-RECORDER-TEST] ALL 10 CRYPTOGRAPHIC, AUDITD-HEX, HEARTBEAT, QUORUM & TAMPER TESTS PASSED.")
+        # 10. RFC 6962 / C2SP Merkle Transparency Log Inclusion & Consistency Proofs + Zeek Negative Proof + Breach Drill
+        merkle = load_mod("hsp-merkle-transparency.py")
+        zeek_mod = load_mod("hsp-zeek-exfil-summarizer.py")
+        drill_mod = load_mod("hsp-breach-drill.py")
+
+        leaves = [f"segment-{i}".encode("utf-8") for i in range(7)]
+        r3 = merkle.compute_merkle_root(leaves[:3])
+        r7 = merkle.compute_merkle_root(leaves)
+        c_proof = merkle.consistency_proof(leaves, 3, 7)
+        assert merkle.verify_consistency_proof(3, 7, r3, r7, c_proof), "RFC 6962 consistency proof (3->7) failed!"
+        assert not merkle.verify_consistency_proof(3, 7, "0" * 64, r7, c_proof), "Tampered Merkle root accepted!"
+        for idx in range(7):
+            ipf = merkle.inclusion_proof(leaves, idx)
+            assert merkle.verify_inclusion_proof(leaves[idx], idx, 7, r7, ipf), f"Merkle inclusion failed at {idx}"
+            assert not merkle.verify_inclusion_proof(b"tampered", idx, 7, r7, ipf), "Tampered leaf accepted!"
+
+        # Zeek Out-of-Band Negative Proof check
+        z_log = td / "zeek-conn.log"
+        z_log.write_text(json.dumps({
+            "ts": 1.0, "id.orig_h": "10.20.0.11", "id.resp_h": "203.0.113.5",
+            "id.resp_p": 443, "proto": "tcp", "orig_ip_bytes": 524288, "resp_ip_bytes": 1024
+        }) + "\n", encoding="utf-8")
+        z_sum = zeek_mod.summarize_zeek_conn_logs([z_log])
+        assert z_sum["total_external_egress_bytes"] == 524288
+        assert z_sum["database_negative_proof"]["db_isolated_clean"] is True
+
+        # End-to-end Purple-Team Breach Drill verification
+        drill_pack = drill_mod.run_simulation(td / "drill-out", "CI-DRILL-001")
+        assert (drill_pack / "merkle-transparency.json").is_file()
+        exfil_out = json.loads((drill_pack / "exfil-and-flows.json").read_text(encoding="utf-8"))
+        assert exfil_out["status"] == "CAPTURED_ZEEK_OOB_TAP"
+        assert exfil_out["database_negative_proof"]["db_isolated_clean"] is True
+
+    print("[HSP-FLIGHT-RECORDER-TEST] ALL 13 CRYPTOGRAPHIC, MERKLE, ZEEK-TAP, AUDITD-HEX, QUORUM & DRILL TESTS PASSED.")
 
 
 if __name__ == "__main__":

@@ -199,6 +199,13 @@
         mode: "0440"
         validate: /usr/sbin/visudo -cf %s
 
+    - name: Deploy scanner-safe file & DNS canary tripwires when enabled
+      ansible.builtin.command: "bash {{ hsp_root }}/scripts/hsp-canary-deploy.sh --deploy-host-canaries"
+      args:
+        creates: /etc/audit/rules.d/50-hsp-canaries.rules
+      when: effective_role != 'vault' and (hsp_enable_canaries | default(true) | bool)
+      notify: Reload auditd
+
     - name: Deploy auditd baseline rules
       ansible.builtin.copy:
         src: "{{ hsp_root }}/profiles/baseline/audit-hsp.rules"
@@ -624,12 +631,8 @@
             - { path: /var/lib/hsp-vault/chain, mode: "0700" }
             - { path: /var/lib/hsp-vault/exports, mode: "0700" }
 
-        - name: Generate online ECDSA P-256 vault signing keypair if absent
-          ansible.builtin.shell: |
-            openssl ecparam -name prime256v1 -genkey -noout -out /etc/hsp-vault/keys/vault-online-signing.key && \
-            chmod 0600 /etc/hsp-vault/keys/vault-online-signing.key && \
-            openssl ec -in /etc/hsp-vault/keys/vault-online-signing.key -pubout -out /etc/hsp-vault/keys/vault-online-signing.pub && \
-            chmod 0644 /etc/hsp-vault/keys/vault-online-signing.pub
+        - name: Provision vault ECDSA/TPM2 signing key via OpenSSL 3 tpm2 provider (with software fallback)
+          ansible.builtin.command: "bash {{ hsp_root }}/scripts/hsp-tpm2-keygen.sh /etc/hsp-vault/keys/vault-online-signing.key /etc/hsp-vault/keys/vault-online-signing.pub /etc/hsp-vault/tpm2-signing.env"
           args:
             creates: /etc/hsp-vault/keys/vault-online-signing.key
 
@@ -689,6 +692,11 @@
           loop:
             - rsyslog
             - hsp-vault-sealer.timer
+
+        - name: Enforce filesystem WORM append-only attributes on vault ledgers
+          ansible.builtin.command: "bash {{ hsp_root }}/scripts/hsp-worm-storage.sh --enforce-fs /var/lib/hsp-vault/chain"
+          changed_when: false
+          failed_when: false
 
         - name: Run hsp-ctl 5-second Role V smoke check
           ansible.builtin.command: /usr/local/bin/hsp-ctl --role vault --output /var/lib/hsp/evidence/latest-smoke.json

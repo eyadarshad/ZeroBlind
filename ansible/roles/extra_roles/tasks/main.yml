@@ -45,3 +45,26 @@
         mode: "0644"
     - name: Reload systemd to materialize Quadlet unit
       ansible.builtin.systemd: { daemon_reload: true }
+
+- name: Deploy Role T — Out-of-Band Passive Zeek & Suricata Network Flow Sensor (hsp-tap)
+  when: effective_role == 'tap'
+  block:
+    - name: Ensure Zeek flow & summary directories exist on hsp-tap
+      ansible.builtin.file:
+        path: "{{ item }}"
+        state: directory
+        owner: root
+        group: root
+        mode: "0750"
+      loop:
+        - /var/log/zeek
+        - /etc/hsp/tap
+    - name: Deploy HSP Zeek JSON connection & negative-proof policy
+      ansible.builtin.copy:
+        src: "{{ hsp_root }}/profiles/roles/role-tap/zeek-local.zeek"
+        dest: /etc/hsp/tap/local.zeek
+        remote_src: true
+        mode: "0644"
+    - name: Run hsp-ctl 5-second Role T smoke check
+      ansible.builtin.command: /usr/local/bin/hsp-ctl --role tap --output /var/lib/hsp/evidence/latest-smoke.json
+      changed_when: false

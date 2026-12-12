@@ -1,0 +1,39 @@
+# Hardened Server Platform (HSP) — Cilium Tetragon eBPF Runtime Enforcement Policy (Rocky Linux 9)
+# Upstream: https://github.com/cilium/tetragon
+# Leverages Rocky Linux 9 Kernel 5.14+ BTF/CO-RE + BPF LSM (<1% CPU overhead) to trace process
+# lineage and synchronously SIGKILL interactive/reverse shell spawns inside Nginx or PostgreSQL daemons.
+apiVersion: cilium.io/v1alpha1
+kind: TracingPolicy
+metadata:
+  name: hsp-block-daemon-reverse-shells
+spec:
+  kprobes:
+    - call: "sys_execve"
+      syscall: true
+      args:
+        - index: 0
+          type: "string"
+      selectors:
+        # Block web gateway (nginx / nobody) and PostgreSQL worker UIDs from spawning shells or netcat
+        - matchNamespaces:
+            - namespace: Pid
+              operator: In
+              values: ["host_ns"]
+          matchArgs:
+            - index: 0
+              operator: "In"
+              values:
+                - "/bin/sh"
+                - "/bin/bash"
+                - "/usr/bin/sh"
+                - "/usr/bin/bash"
+                - "/usr/bin/nc"
+                - "/usr/bin/ncat"
+                - "/usr/bin/socat"
+          matchBinaries:
+            - operator: "In"
+              values:
+                - "/usr/sbin/nginx"
+                - "/usr/bin/postgres"
+          matchActions:
+            - action: Sigkill

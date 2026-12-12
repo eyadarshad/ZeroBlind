@@ -1,0 +1,29 @@
+# Hardened Server Platform (HSP) — LAUREL Rust audisp Plugin Configuration
+# Upstream: https://github.com/threathunters-io/laurel
+# Installed to: /etc/laurel/config.toml (paired with /etc/audit/plugins.d/laurel.conf)
+# Joins multi-line SYSCALL + EXECVE + PATH + CWD records, decodes hex-encoded PROCTITLE
+# & EXECVE arguments into clean JSON arrays, and attaches PARENT_INFO process lineage.
+
+directory = "/var/log/laurel"
+user = "_laurel"
+statusreport-period = 300
+
+[auditlog]
+file = "audit.log"
+size = 26214400
+generations = 5
+read-users = ["root", "vector"]
+
+[transform]
+execve-argv = ["array"]
+execve-argv-limit-bytes = 16384
+
+[enrich]
+execve-env = ["LD_PRELOAD", "LD_LIBRARY_PATH", "SSH_CONNECTION", "SUDO_USER"]
+container = true
+systemd = true
+script = true
+parent-info = true
+
+[label-process]
+label-keys = ["hsp_exec", "hsp_service_exec", "hsp_tamper_exec", "hsp_sudoers", "hsp_identity"]

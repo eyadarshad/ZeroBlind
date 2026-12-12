@@ -1,0 +1,67 @@
+# Hardened Server Platform (HSP) — Vector Host Telemetry & Dual-Tier PII Redaction Pipeline
+# Upstream: https://github.com/vectordotdev/vector
+# Installed on managed hosts to: /etc/vector/vector.toml
+# Splits telemetry into:
+#   1. Sealed Forensic Stream -> hsp-vault:6514 (mTLS + disk-backed failover buffer)
+#   2. PII/Secret-Redacted Operational Stream -> hsp-mgmt:6514 (strips passwords, tokens, keys)
+
+data_dir = "/var/lib/vector"
+
+[sources.laurel_audit]
+type = "file"
+include = ["/var/log/laurel/audit.log", "/var/log/audit/audit.log"]
+read_from = "beginning"
+
+[sources.host_syslog]
+type = "journald"
+include_units = ["sshd.service", "sudo.service", "hsp-heartbeat.service", "postgresql.service", "nginx.service"]
+
+[transforms.enrich_meta]
+type = "remap"
+inputs = ["laurel_audit", "host_syslog"]
+source = '''
+.host_reported_utc = format_timestamp!(now(), format: "%Y-%m-%dT%H:%M:%SZ")
+.msg = to_string(.message) ?? ""
+'''
+
+[transforms.redact_operational]
+type = "remap"
+inputs = ["enrich_meta"]
+source = '''
+.msg = replace!(.msg, r'(?i)(Bearer\s+|password[=:]\s*|passwd[=:]\s*|api[_-]?key[=:]\s*|secret[=:]\s*|token[=:]\s*)[^\s",;]+', "$1[REDACTED_SECRET]")
+.msg = replace!(.msg, r'sk-[A-Za-z0-9_-]{16,}', "[REDACTED_API_KEY]")
+.msg = replace!(.msg, r'ghp_[A-Za-z0-9]{20,}', "[REDACTED_GH_TOKEN]")
+'''
+
+[sinks.hsp_vault_forensic]
+type = "socket"
+inputs = ["enrich_meta"]
+address = "10.20.0.18:6514"
+mode = "tcp"
+encoding.codec = "json"
+buffer.type = "disk"
+buffer.max_size = 536870912
+buffer.when_full = "block"
+tls.enabled = true
+tls.ca_file = "/etc/hsp/tls/hsp-ca.crt"
+tls.crt_file = "/etc/hsp/tls/node.crt"
+tls.key_file = "/etc/hsp/tls/node.key"
+tls.verify_certificate = true
+tls.verify_hostname = true
+tls.server_name = "hsp-vault.hsp.local"
+
+[sinks.hsp_mgmt_operational]
+type = "socket"
+inputs = ["redact_operational"]
+address = "10.20.0.10:6514"
+mode = "tcp"
+encoding.codec = "json"
+buffer.type = "disk"
+buffer.max_size = 268435456
+tls.enabled = true
+tls.ca_file = "/etc/hsp/tls/hsp-ca.crt"
+tls.crt_file = "/etc/hsp/tls/node.crt"
+tls.key_file = "/etc/hsp/tls/node.key"
+tls.verify_certificate = true
+tls.verify_hostname = true
+tls.server_name = "hsp-mgmt.hsp.local"

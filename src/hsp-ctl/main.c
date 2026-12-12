@@ -570,6 +570,10 @@ static bool port_allowed_for_role(const char *role, listen_port_t lp) {
     if (strcmp(role, "app") == 0) {
         return (lp.port == 8080);
     }
+    if (strcmp(role, "tap") == 0) {
+        /* Out-of-band passive Zeek/Suricata sensor: Mgmt SSH (22) only, zero app/collector ports */
+        return false;
+    }
     /* Unknown role fails closed */
     return false;
 }
@@ -811,7 +815,7 @@ static void print_usage(void) {
     fprintf(stderr,
             "Usage: hsp-ctl [OPTIONS]\n"
             "  5-second post-deploy runtime smoke check (NOT compliance evidence; use OpenSCAP).\n"
-            "  --role <gw|db|mgmt|vault|build|idp|dns|app> Server role to smoke-check (default: gw)\n"
+            "  --role <gw|db|mgmt|vault|tap|build|idp|dns|app> Server role to smoke-check (default: gw)\n"
             "  --exceptions <path>         Path to formal expiring exception register JSON\n"
             "  --output <path>             Write JSON smoke-check report to file\n"
             "  --version                   Print version and exit\n"
@@ -846,9 +850,10 @@ int main(int argc, char **argv) {
 
     if (strcmp(role, "gw") != 0 && strcmp(role, "db") != 0 &&
         strcmp(role, "mgmt") != 0 && strcmp(role, "vault") != 0 &&
-        strcmp(role, "build") != 0 && strcmp(role, "idp") != 0 &&
-        strcmp(role, "dns") != 0 && strcmp(role, "app") != 0) {
-        fprintf(stderr, "Invalid role '%s'. Allowed: gw, db, mgmt, vault, build, idp, dns, app\n", role);
+        strcmp(role, "tap") != 0 && strcmp(role, "build") != 0 &&
+        strcmp(role, "idp") != 0 && strcmp(role, "dns") != 0 &&
+        strcmp(role, "app") != 0) {
+        fprintf(stderr, "Invalid role '%s'. Allowed: gw, db, mgmt, vault, tap, build, idp, dns, app\n", role);
         return HSP_EXIT_USAGE_ERROR;
     }
 

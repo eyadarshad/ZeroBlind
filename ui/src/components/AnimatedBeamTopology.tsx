@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { AnimatePresence, motion } from 'motion/react'
-import { ShieldAlert, ShieldCheck, Lock, Server, Database, Globe, KeyRound, Network, Box } from 'lucide-react'
+import { ShieldAlert, ShieldCheck, Lock, Server, Database, Globe, KeyRound, Network, Box, HardDriveDownload, Radar } from 'lucide-react'
 import { HSP_ROLES, type RoleSpec } from '../data/hspData'
 import { LiquidGlassCard } from './ui/LiquidGlassCard'
 
@@ -8,6 +8,8 @@ const ROLE_ICONS: Record<RoleSpec['id'], typeof Globe> = {
   gw: Globe,
   db: Database,
   mgmt: Server,
+  vault: HardDriveDownload,
+  tap: Radar,
   idp: KeyRound,
   dns: Network,
   app: Box
@@ -129,7 +131,8 @@ export function AnimatedBeamTopology() {
           {HSP_ROLES.map((role) => {
             const Icon = ROLE_ICONS[role.id]
             const active = role.id === selectedId
-            const blockedByAttack = attackMode && (role.id === 'db' || role.id === 'mgmt' || role.id === 'idp')
+            const blockedByAttack =
+              attackMode && (role.id === 'db' || role.id === 'mgmt' || role.id === 'vault' || role.id === 'tap' || role.id === 'idp')
 
             return (
               <motion.button
