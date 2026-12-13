@@ -13,6 +13,8 @@ export interface ClusterStatus {
   live: boolean
 }
 
+export type ClusterStatusState = ClusterStatus
+
 const REFERENCE_SNAPSHOT: ClusterStatus = {
   hostname: 'hsp-mgmt',
   role: 'mgmt',

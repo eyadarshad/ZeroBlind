@@ -41,11 +41,11 @@ AI_ANALYST = _load_ai_analyst()
 
 
 def read_json_safe(path: Path):
-    if path.is_file():
-        try:
+    try:
+        if path.is_file():
             return json.loads(path.read_text(encoding="utf-8"))
-        except Exception:
-            pass
+    except Exception:
+        pass
     return None
 
 
@@ -103,13 +103,17 @@ def build_live_oscap_rules(oscap: dict | None, smoke: dict | None) -> list[dict]
 
 def read_live_telemetry(limit: int = 12) -> list[dict] | None:
     events: list[dict] = []
-    if not REMOTE_LOG_DIR.is_dir():
+    try:
+        if not REMOTE_LOG_DIR.is_dir():
+            return None
+        log_files = sorted(REMOTE_LOG_DIR.glob("*.log*"))
+    except Exception:
         return None
     idx = 0
-    for lf in sorted(REMOTE_LOG_DIR.glob("*.log*")):
-        if not lf.is_file():
-            continue
+    for lf in log_files:
         try:
+            if not lf.is_file():
+                continue
             tail = lf.read_text(encoding="utf-8", errors="replace").splitlines()[-limit:]
         except Exception:
             continue

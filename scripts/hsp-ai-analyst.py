@@ -75,19 +75,22 @@ def modified_z_scores(values: list[float]) -> list[float]:
 
 
 def _read_json(path: Path) -> Any:
-    if path.is_file():
-        try:
+    try:
+        if path.is_file():
             return json.loads(path.read_text(encoding="utf-8", errors="replace"))
-        except Exception:
-            return None
+    except Exception:
+        return None
     return None
 
 
 def _find_latest_evidence_pack(evidence_dir: Path) -> Path | None:
     candidates: list[Path] = []
     for root in (evidence_dir, Path("/var/lib/hsp-vault/exports")):
-        if root.is_dir():
-            candidates.extend([p for p in root.glob("*-evidence-pack") if p.is_dir()])
+        try:
+            if root.is_dir():
+                candidates.extend([p for p in root.glob("*-evidence-pack") if p.is_dir()])
+        except Exception:
+            continue
     return sorted(candidates, key=lambda p: p.stat().st_mtime, reverse=True)[0] if candidates else None
 
 
@@ -113,37 +116,40 @@ def collect_evidence_context(
             pass
 
     log_lines: list[dict[str, str]] = []
-    if log_dir.is_dir():
-        for lf in sorted(log_dir.glob("*.log*"))[:8]:
+    try:
+        log_files = sorted(log_dir.glob("*.log*"))[:8] if log_dir.is_dir() else []
+    except Exception:
+        log_files = []
+    for lf in log_files:
+        try:
             if not lf.is_file():
                 continue
-            try:
-                for raw in lf.read_text(encoding="utf-8", errors="replace").splitlines()[-60:]:
-                    raw = raw.strip()
-                    if not raw:
+            for raw in lf.read_text(encoding="utf-8", errors="replace").splitlines()[-60:]:
+                raw = raw.strip()
+                if not raw:
+                    continue
+                if raw.startswith("{"):
+                    try:
+                        obj = json.loads(raw)
+                        log_lines.append({
+                            "host": str(obj.get("host", lf.stem)),
+                            "ts": str(obj.get("vault_receipt_utc", obj.get("host_reported_utc", ""))),
+                            "program": str(obj.get("program", "syslog")),
+                            "msg": str(obj.get("msg", raw))[:400],
+                            "source_file": lf.name,
+                        })
                         continue
-                    if raw.startswith("{"):
-                        try:
-                            obj = json.loads(raw)
-                            log_lines.append({
-                                "host": str(obj.get("host", lf.stem)),
-                                "ts": str(obj.get("vault_receipt_utc", obj.get("host_reported_utc", ""))),
-                                "program": str(obj.get("program", "syslog")),
-                                "msg": str(obj.get("msg", raw))[:400],
-                                "source_file": lf.name,
-                            })
-                            continue
-                        except Exception:
-                            pass
-                    log_lines.append({
-                        "host": lf.stem,
-                        "ts": "live",
-                        "program": "rsyslog-mtls",
-                        "msg": raw[:400],
-                        "source_file": lf.name,
-                    })
-            except Exception:
-                continue
+                    except Exception:
+                        pass
+                log_lines.append({
+                    "host": lf.stem,
+                    "ts": "live",
+                    "program": "rsyslog-mtls",
+                    "msg": raw[:400],
+                    "source_file": lf.name,
+                })
+        except Exception:
+            continue
 
     pack_summary: dict[str, Any] | None = None
     if pack and pack.is_dir():
