@@ -36,7 +36,7 @@ from pathlib import Path
 from typing import Any
 
 ADVISORY_NOTICE = (
-    "Advisory AI Analysis: Grounded strictly in local HSP telemetry and signed evidence "
+    "Advisory ZeroBlind AI Analysis: Grounded strictly in local telemetry and signed evidence "
     "artifacts. Cryptographic verification (SHA256SUMS.asc + RFC 6962 Merkle proofs) "
     "remains the sole authoritative record for audit and insurance adjudication."
 )
@@ -280,7 +280,7 @@ def _try_llm_synthesis(query: str, compact_rag: dict[str, Any]) -> tuple[str | N
     model = os.environ.get("HSP_AI_MODEL", "llama3.2:3b").strip()
 
     sys_prompt = (
-        "You are HSP Sentinel AI, an evidence-grounded DFIR & Rocky Linux 9 security analyst. "
+        "You are ZeroBlind Sentinel AI, an evidence-grounded DFIR & Rocky Linux 9 security analyst. "
         "Answer ONLY using facts present in the JSON EVIDENCE CONTEXT below. "
         "Cite exact artifact filenames (e.g. [oscap-summary.json], [latest-smoke.json], [chain-ledger.jsonl]) "
         "and MITRE ATT&CK IDs. Never claim formal CIS/ISO/FIPS certification or 'unhackable' guarantees. "
@@ -401,7 +401,7 @@ def answer_query(query: str, ctx: dict[str, Any] | None = None) -> dict[str, Any
 
     if any(k in ql for k in ("insur", "underwrit", "blast", "negative", "breach", "exfil", "claim")):
         lines.append(
-            f"• **Cyber-Insurance Blast-Radius & Negative-Proof Summary (`{ctx.get('hostname')}`):** "
+            f"• **ZeroBlind Cyber-Insurance Blast-Radius & Negative-Proof Summary (`{ctx.get('hostname')}`):** "
             f"SELinux runtime mode is **{ctx.get('selinux')}**; OpenSCAP posture is **{score_str}** (vs. {stock_str} stock)."
         )
         pack = ctx.get("pack")
@@ -470,7 +470,7 @@ def answer_query(query: str, ctx: dict[str, Any] | None = None) -> dict[str, Any
 
     else:
         lines.append(
-            f"• **Live Cluster Posture (`{ctx.get('hostname')}`):** SELinux **{ctx.get('selinux')}**, "
+            f"• **ZeroBlind Live Cluster Posture (`{ctx.get('hostname')}`):** SELinux **{ctx.get('selinux')}**, "
             f"OpenSCAP score **{score_str}**, `hsp-ctl` smoke checks **{smoke_pass}/{len(smoke_checks) or 'N/A'} PASS**."
         )
         lines.append(
@@ -510,7 +510,7 @@ def main() -> int:
     if args.json:
         print(json.dumps(res, indent=2))
     else:
-        print(f"=== HSP Sentinel AI [{res['engine_mode']}] ===")
+        print(f"=== ZeroBlind Sentinel AI [{res['engine_mode']}] ===")
         print(res["answer"])
         print(f"\nCitations: {', '.join(res['citations'])}")
         print(f"Notice: {res['advisory_notice']}")

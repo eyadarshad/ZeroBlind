@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """
 Hardened Server Platform (HSP) — Strictly Read-Only Portal & Live Evidence Server.
-Serves the compiled Apple-inspired Liquid Glass UI (ui/dist/) and GET /api/status.
+Serves the compiled Light Clay UI (ui/dist/), GET /api/status, GET /api/ai/insights, and POST /api/ai/chat.
 Security & Honesty Invariants:
   1. Binds strictly to 127.0.0.1 (accessed via SSH tunnel or authenticated mTLS bastion proxy).
   2. Never fabricates compliance scores or SELinux states: reads real /sys/fs/selinux/enforce

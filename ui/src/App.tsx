@@ -1,23 +1,20 @@
-import { useEffect, useState } from 'react'
-import { ArrowRight, CheckCircle2, Lock, Menu, Terminal, X } from 'lucide-react'
-import { HSP_ROLES, SAMPLE_OSCAP_RULES, SAMPLE_TELEMETRY, type OscapRule, type TelemetryEvent } from './data/hspData'
+import React, { useState } from 'react'
+import { HSP_ROLES } from './data/hspData'
+import { useClusterStatus } from './hooks/useClusterStatus'
 import { AnimatedBeamTopology } from './components/AnimatedBeamTopology'
 import { FlightRecorderPanel } from './components/FlightRecorderPanel'
 import { ForensicAICopilot } from './components/ForensicAICopilot'
 import { OpenScapExplorer } from './components/OpenScapExplorer'
 import { RolesAndBootcPanel } from './components/RolesAndBootcPanel'
-
-interface LiveStatus {
-  hostname?: string
-  role?: string
-  selinux?: string
-  oscap_score?: number | null
-  stock_oscap_score?: number | null
-  oscap_scanned?: boolean
-  oscap_rules?: OscapRule[] | null
-  telemetry?: TelemetryEvent[] | null
-  live?: boolean
-}
+import { StatusBadge } from './components/ui/StatusBadge'
+import {
+  ArrowEastGlyph,
+  BastionKeystoneMark,
+  CrossRejectGlyph,
+  KeyQuorumGlyph,
+  MenuGridGlyph,
+  TerminalFrameGlyph
+} from './components/ui/TechnicalIcons'
 
 const NAV_ITEMS = [
   { index: '0.1', label: 'Topology', href: '#topology' },
@@ -27,54 +24,31 @@ const NAV_ITEMS = [
   { index: '0.5', label: 'Delivery', href: '#delivery' }
 ] as const
 
-export function App() {
+export function App(): React.JSX.Element {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
   const [selectedHeroNode, setSelectedHeroNode] = useState<string>('vault')
-  const [status, setStatus] = useState<LiveStatus>({
-    hostname: 'hsp-mgmt',
-    role: 'mgmt',
-    selinux: 'Enforcing',
-    oscap_score: 94,
-    stock_oscap_score: 41,
-    telemetry: SAMPLE_TELEMETRY,
-    live: false
-  })
-
-  useEffect(() => {
-    fetch('/api/status')
-      .then((r) => (r.ok ? r.json() : null))
-      .then((data) => {
-        if (data && data.hostname) {
-          setStatus({ ...data, live: true })
-        }
-      })
-      .catch(() => {})
-  }, [])
+  const status = useClusterStatus()
 
   const activeNode = HSP_ROLES.find((r) => r.id === selectedHeroNode) ?? HSP_ROLES[3]
   const displayScore = status.oscap_score ?? (status.live ? null : 94)
-  const stockScore = status.stock_oscap_score ?? 41
 
   return (
-    <div className="min-h-screen bg-[#08090a] text-[#f3f4f6]">
+    <div className="min-h-screen bg-[#FAF8F4] text-[#181614]">
       <a href="#main-content" className="skip-link">
         Skip to main content
       </a>
 
-      {/* Fixed Opaque 56px Architectural Top Bar (taste-skill nav rule: opaque ground, 1px hairline, zero floating pill) */}
-      <header className="fixed top-0 right-0 left-0 z-40 h-14 border-b border-[#232830] bg-[#08090a]">
+      {/* Fixed Opaque 56px Top Bar — Warm Kaolin Ground (#FAF8F4) + 1px Limestone Hairline (#DDD5C7) */}
+      <header className="fixed top-0 right-0 left-0 z-40 h-14 border-b border-[#DDD5C7] bg-[#FAF8F4]">
         <div className="mx-auto flex h-full max-w-[1280px] items-center justify-between px-6 lg:px-10">
           <div className="flex items-center gap-8">
             <a
               href="#main-content"
-              className="flex items-center gap-2.5 text-sm font-semibold tracking-tight text-[#f3f4f6]"
+              className="flex items-center gap-2.5 text-sm font-semibold tracking-tight text-[#181614]"
             >
-              <span
-                aria-hidden="true"
-                className="inline-block h-2.5 w-2.5 rounded-[2px] bg-[#0071e3]"
-              />
-              <span translate="no">HSP</span>
-              <span className="font-mono-tech text-xs font-normal text-[#858e9c]" translate="no">
+              <BastionKeystoneMark className="h-5 w-5 text-[#181614]" />
+              <span translate="no">ZeroBlind</span>
+              <span className="font-mono-tech text-xs font-normal text-[#696158]" translate="no">
                 RL9.9 // x86-64-v2
               </span>
             </a>
@@ -84,9 +58,9 @@ export function App() {
                 <a
                   key={item.href}
                   href={item.href}
-                  className="group flex items-baseline gap-1.5 py-1 text-sm text-[#c2c8d1] transition-colors hover:text-white"
+                  className="group flex items-baseline gap-1.5 py-1 text-sm font-medium text-[#3D3833] transition-colors hover:text-[#181614]"
                 >
-                  <span className="font-mono-tech text-[11px] text-[#586170] transition-colors group-hover:text-[#2997ff]">
+                  <span className="font-mono-tech text-[11px] text-[#696158] transition-colors group-hover:text-[#B85032]">
                     /{item.index}
                   </span>
                   <span>{item.label}</span>
@@ -97,22 +71,22 @@ export function App() {
 
           <div className="flex items-center gap-3">
             <div
-              className="hidden items-center gap-2 rounded-[6px] border border-[#232830] bg-[#101317] px-3 py-1.5 sm:inline-flex"
+              className="hidden items-center gap-2 rounded-[6px] border border-[#DDD5C7] bg-[#F3EFE7] px-3 py-1.5 sm:inline-flex"
               aria-live="polite"
             >
               <span
                 aria-hidden="true"
-                className={`h-2 w-2 rounded-full ${status.live ? 'bg-[#2ea043]' : 'bg-[#d29922]'}`}
+                className={`h-2 w-2 rounded-full ${status.live ? 'bg-[#236B48]' : 'bg-[#945D14]'}`}
               />
-              <span className="font-mono-tech text-xs text-[#c2c8d1]" translate="no">
+              <span className="font-mono-tech text-xs text-[#3D3833]" translate="no">
                 {status.live
-                  ? `${status.hostname} · SELinux ${status.selinux ?? 'Unverified'}`
+                  ? `${status.hostname} · SELinux ${status.selinux}`
                   : '127.0.0.1:9443 · Reference Snapshot'}
               </span>
             </div>
 
             <a href="#sentinel-ai" className="hsp-btn-primary hidden sm:inline-flex">
-              Query Sentinel AI
+              Query ZeroBlind AI
             </a>
 
             <button
@@ -121,9 +95,9 @@ export function App() {
               aria-expanded={mobileMenuOpen}
               aria-controls="mobile-nav-sheet"
               onClick={() => setMobileMenuOpen((v) => !v)}
-              className="inline-flex h-10 w-10 items-center justify-center rounded-[6px] border border-[#323944] bg-[#101317] text-[#f3f4f6] md:hidden"
+              className="inline-flex h-10 w-10 items-center justify-center rounded-[6px] border border-[#C2B6A3] bg-[#FFFFFF] text-[#181614] md:hidden"
             >
-              {mobileMenuOpen ? <X className="h-4 w-4" aria-hidden="true" /> : <Menu className="h-4 w-4" aria-hidden="true" />}
+              {mobileMenuOpen ? <CrossRejectGlyph className="h-4 w-4" /> : <MenuGridGlyph className="h-4 w-4" />}
             </button>
           </div>
         </div>
@@ -133,7 +107,7 @@ export function App() {
           <nav
             id="mobile-nav-sheet"
             aria-label="Mobile sections"
-            className="border-b border-[#232830] bg-[#0c0e11] px-6 py-4 md:hidden"
+            className="border-b border-[#DDD5C7] bg-[#F3EFE7] px-6 py-4 md:hidden"
           >
             <ul className="space-y-1">
               {NAV_ITEMS.map((item) => (
@@ -141,10 +115,10 @@ export function App() {
                   <a
                     href={item.href}
                     onClick={() => setMobileMenuOpen(false)}
-                    className="flex h-11 items-center justify-between border-b border-[#232830]/60 text-sm font-medium text-[#f3f4f6]"
+                    className="flex h-11 items-center justify-between border-b border-[#DDD5C7] text-sm font-medium text-[#181614]"
                   >
                     <span>{item.label}</span>
-                    <span className="font-mono-tech text-xs text-[#858e9c]">/{item.index}</span>
+                    <span className="font-mono-tech text-xs text-[#696158]">/{item.index}</span>
                   </a>
                 </li>
               ))}
@@ -155,7 +129,7 @@ export function App() {
                 onClick={() => setMobileMenuOpen(false)}
                 className="hsp-btn-primary w-full"
               >
-                Query Sentinel AI
+                Query ZeroBlind AI
               </a>
             </div>
           </nav>
@@ -163,89 +137,90 @@ export function App() {
       </header>
 
       <main id="main-content" className="pt-14">
-        {/* FIRST SCREEN HERO: Editorial Category Declaration + Live Cluster Workbench Frame */}
-        <section className="border-b border-[#232830] bg-[#08090a] py-12 lg:min-h-[calc(100svh-56px)] lg:flex lg:items-center lg:py-16">
+        {/* /0.0 FIRST SCREEN HERO: Expository Thesis + Interactive Cluster Custody Ledger */}
+        <section className="border-b border-[#DDD5C7] bg-[#FAF8F4] py-12 lg:flex lg:min-h-[calc(100svh-56px)] lg:items-center lg:py-16">
           <div className="mx-auto w-full max-w-[1280px] px-6 lg:px-10">
             <div className="grid grid-cols-1 gap-10 lg:grid-cols-12 lg:items-center lg:gap-12">
-              {/* Left 5 Columns: Category-First Declaration + Hard Facts + Two Verb+Object Actions */}
+              {/* Left 5 Columns: Topic-Sentence Thesis -> Causal Mechanism -> Quantitative Proof */}
               <div className="lg:col-span-5">
-                <div className="flex items-center gap-2 font-mono-tech text-xs text-[#858e9c]">
-                  <span aria-hidden="true" className="inline-block h-2 w-2 rounded-full bg-[#2ea043]" />
-                  <span>/0.0 CLUSTER POSTURE &amp; FORENSIC CUSTODY</span>
+                <div className="flex items-center gap-2 font-mono-tech text-xs font-medium text-[#696158]">
+                  <span aria-hidden="true" className="inline-block h-2 w-2 bg-[#B85032]" />
+                  <span>/0.0 &middot; SYSTEM ARCHITECTURE &amp; CUSTODY POSTURE</span>
                 </div>
 
-                <h1 className="font-display mt-4 text-balance text-[34px] leading-[1.06] font-semibold tracking-[-0.035em] text-[#f3f4f6] sm:text-[44px] lg:text-[48px]">
-                  Hardened Rocky Linux&nbsp;9 servers for institutional fleets.{' '}
-                  <span className="text-[#858e9c]">Tamper-evident forensic proof when breached.</span>
+                <h1 className="font-display mt-3.5 text-balance text-[32px] leading-[1.08] font-semibold tracking-[-0.032em] text-[#181614] sm:text-[42px] lg:text-[46px]">
+                  Role-isolated Rocky Linux&nbsp;9 servers.{' '}
+                  <span className="font-normal text-[#696158]">
+                    Off-host cryptographic audit logs that survive root compromise.
+                  </span>
                 </h1>
 
-                <p className="mt-5 max-w-[54ch] text-base leading-[1.55] text-[#c2c8d1]">
-                  Separates workloads across 8 VLAN-isolated trust roles with SELinux enforcing, TPM&nbsp;2.0 PCR&nbsp;7
-                  LUKS2 encryption, and an ingest-only cryptographic Flight Recorder vault (<code className="font-mono-tech text-xs text-[#f3f4f6]" translate="no">hsp-vault:6514</code>).
+                <p className="mt-5 max-w-[56ch] text-[15px] leading-[1.6] text-[#3D3833]">
+                  ZeroBlind partitions institutional workloads across eight VLAN-segmented machine roles under enforcing
+                  SELinux policies and TPM&nbsp;2.0 PCR&nbsp;7 disk encryption, while streaming immutable kernel audit
+                  records over mutual TLS into an SSH-less vault (<code className="font-mono-tech text-xs text-[#181614]" translate="no">hsp-vault:6514</code>).
                 </p>
 
                 <div className="mt-7 flex flex-col gap-3 sm:flex-row">
                   <a href="#flight-recorder" className="hsp-btn-primary">
                     <span>Inspect Flight Recorder</span>
-                    <ArrowRight className="h-4 w-4" aria-hidden="true" />
+                    <ArrowEastGlyph className="h-4 w-4" />
                   </a>
                   <a href="#openscap" className="hsp-btn-secondary">
-                    Compare OpenSCAP Rules
+                    Review OpenSCAP Evidence
                   </a>
                 </div>
 
-                {/* Hard Fact Ledger Row (no bouncy ticker widgets, crisp tabular engineering figures) */}
-                <dl className="mt-9 grid grid-cols-3 gap-4 border-t border-[#232830] pt-6">
+                {/* Quantitative Specification Ledger */}
+                <dl className="mt-9 grid grid-cols-3 gap-4 border-t border-[#DDD5C7] pt-6">
                   <div>
-                    <dt className="text-xs text-[#858e9c]">OpenSCAP XCCDF</dt>
-                    <dd className="font-mono-tech mt-1 text-xl font-semibold text-[#f3f4f6] tabular-nums">
-                      {displayScore !== null ? `${stockScore}% → ${displayScore}%` : 'Pending'}
+                    <dt className="text-xs font-medium text-[#696158]">OpenSCAP XCCDF</dt>
+                    <dd className="font-mono-tech mt-1 text-lg font-semibold text-[#181614] tabular-nums sm:text-xl">
+                      {displayScore !== null ? `${status.stock_oscap_score}% to ${displayScore}%` : 'Pending'}
                     </dd>
                   </div>
                   <div>
-                    <dt className="text-xs text-[#858e9c]">Vault Seal Cadence</dt>
-                    <dd className="font-mono-tech mt-1 text-xl font-semibold text-[#f3f4f6] tabular-nums">
+                    <dt className="text-xs font-medium text-[#696158]">Vault Seal Interval</dt>
+                    <dd className="font-mono-tech mt-1 text-lg font-semibold text-[#181614] tabular-nums sm:text-xl">
                       60&nbsp;s Merkle
                     </dd>
                   </div>
                   <div>
-                    <dt className="text-xs text-[#858e9c]">Vault SSH Surface</dt>
-                    <dd className="font-mono-tech mt-1 text-xl font-semibold text-[#2ea043] tabular-nums">
+                    <dt className="text-xs font-medium text-[#696158]">Vault SSH Listeners</dt>
+                    <dd className="font-mono-tech mt-1 text-lg font-semibold text-[#236B48] tabular-nums sm:text-xl">
                       0 ports
                     </dd>
                   </div>
                 </dl>
               </div>
 
-              {/* Right 7 Columns: Real Product UI App-Frame (Interactive Live Cluster Node & Custody Inspector) */}
+              {/* Right 7 Columns: Kiln-White Ceramic Ledger Card (#FFFFFF on #FAF8F4 Kaolin) */}
               <div className="lg:col-span-7">
                 <div className="hsp-panel overflow-hidden">
-                  {/* Window Header Bar */}
-                  <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#232830] bg-[#0c0e11] px-4 py-3">
+                  {/* Ledger Window Header */}
+                  <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#DDD5C7] bg-[#ECE5D8] px-4 py-3">
                     <div className="flex items-center gap-2">
-                      <Terminal className="h-4 w-4 text-[#858e9c]" aria-hidden="true" />
-                      <span className="font-mono-tech text-xs font-medium text-[#f3f4f6]" translate="no">
-                        hsp-cluster-ledger — ssh -L 9443:127.0.0.1:9443 hspadmin@10.20.0.10
+                      <TerminalFrameGlyph className="h-4 w-4 text-[#3D3833]" />
+                      <span className="font-mono-tech text-xs font-medium text-[#181614]" translate="no">
+                        zeroblind-cluster-ledger &mdash; ssh -L 9443:127.0.0.1:9443 hspadmin@10.20.0.10
                       </span>
                     </div>
-                    <span className="font-mono-tech rounded-[4px] border border-[#232830] bg-[#161a20] px-2 py-0.5 text-[11px] text-[#c2c8d1]">
-                      READ-ONLY LOOPBACK
-                    </span>
+                    <StatusBadge variant="neutral" label="READ-ONLY LOOPBACK" />
                   </div>
 
                   {/* Interactive Core Role Table */}
                   <div className="overflow-x-auto">
                     <table className="w-full border-collapse text-left text-xs">
                       <thead>
-                        <tr className="border-b border-[#232830] bg-[#0c0e11]/60 font-mono-tech text-[11px] text-[#858e9c]">
+                        <tr className="border-b border-[#DDD5C7] bg-[#F3EFE7] font-mono-tech text-[11px] text-[#696158]">
                           <th scope="col" className="px-4 py-2.5 font-medium">NODE</th>
-                          <th scope="col" className="px-3 py-2.5 font-medium">MGMT / DATA VLAN</th>
-                          <th scope="col" className="px-3 py-2.5 font-medium">MAC / AUDIT</th>
-                          <th scope="col" className="px-3 py-2.5 font-medium">INGRESS</th>
-                          <th scope="col" className="px-4 py-2.5 text-right font-medium">STATE</th>
+                          <th scope="col" className="px-3 py-2.5 font-medium">MGMT / DATA IP</th>
+                          <th scope="col" className="px-3 py-2.5 font-medium">MAC &amp; AUDIT</th>
+                          <th scope="col" className="px-3 py-2.5 font-medium">INGRESS POLICY</th>
+                          <th scope="col" className="px-4 py-2.5 text-right font-medium">CUSTODY</th>
                         </tr>
                       </thead>
-                      <tbody className="divide-y divide-[#232830]">
+                      <tbody className="divide-y divide-[#DDD5C7] bg-[#FFFFFF]">
                         {HSP_ROLES.slice(0, 5).map((node) => {
                           const isSelected = node.id === activeNode.id
                           return (
@@ -262,41 +237,29 @@ export function App() {
                               role="button"
                               aria-pressed={isSelected}
                               className={`cursor-pointer transition-colors ${
-                                isSelected ? 'bg-[#161a20]' : 'hover:bg-[#14171c]'
+                                isSelected ? 'bg-[#F9ECE7]' : 'hover:bg-[#FAF8F4]'
                               }`}
                             >
-                              <td className="px-4 py-3 font-mono-tech font-medium text-[#f3f4f6]" translate="no">
+                              <td className="px-4 py-3 font-mono-tech font-semibold text-[#181614]" translate="no">
                                 <span className="inline-flex items-center gap-2">
                                   <span
                                     aria-hidden="true"
-                                    className={`h-1.5 w-1.5 rounded-full ${
-                                      isSelected ? 'bg-[#0071e3]' : 'bg-[#586170]'
-                                    }`}
+                                    className={`h-2 w-2 ${isSelected ? 'bg-[#B85032]' : 'bg-[#C2B6A3]'}`}
                                   />
                                   {node.hostname}
                                 </span>
                               </td>
-                              <td className="px-3 py-3 font-mono-tech text-[#c2c8d1] tabular-nums" translate="no">
+                              <td className="px-3 py-3 font-mono-tech text-[#3D3833] tabular-nums" translate="no">
                                 {node.mgmtIp}
                               </td>
-                              <td className="px-3 py-3 font-mono-tech text-[#c2c8d1]" translate="no">
-                                Enforcing · -e 2
+                              <td className="px-3 py-3 font-mono-tech text-[#3D3833]" translate="no">
+                                Enforcing &middot; -e 2
                               </td>
-                              <td className="px-3 py-3 font-mono-tech text-[#858e9c]" translate="no">
-                                {node.id === 'vault'
-                                  ? 'mTLS :6514 (NO SSH)'
-                                  : node.id === 'gw'
-                                    ? 'TLS :443, SSH(20)'
-                                    : node.id === 'db'
-                                      ? 'PG :5432(30), SSH(20)'
-                                      : node.id === 'tap'
-                                        ? 'SPAN RX (0 IP)'
-                                        : 'SSH :22, :9443(lo)'}
+                              <td className="px-3 py-3 font-mono-tech text-[#696158]" translate="no">
+                                {node.ingressSummary}
                               </td>
                               <td className="px-4 py-3 text-right">
-                                <span className="inline-flex items-center gap-1 rounded-[4px] border border-[#2ea043]/30 bg-[#2ea043]/10 px-2 py-0.5 font-mono-tech text-[11px] font-medium text-[#2ea043]">
-                                  SEALED
-                                </span>
+                                <StatusBadge variant="ok" label="SEALED" showGlyph />
                               </td>
                             </tr>
                           )
@@ -305,21 +268,27 @@ export function App() {
                     </table>
                   </div>
 
-                  {/* Selected Node Live Detail Footer inside App-Frame */}
-                  <div className="border-t border-[#232830] bg-[#0c0e11] p-4">
+                  {/* Selected Node Expository Specification Footer */}
+                  <div className="border-t border-[#DDD5C7] bg-[#F3EFE7] p-4">
                     <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                       <div>
-                        <div className="font-mono-tech text-[11px] text-[#858e9c]">
-                          SELECTED ROLE SPECIFICATION · <span className="text-[#f3f4f6]" translate="no">{activeNode.hostname}</span>
+                        <div className="font-mono-tech text-[11px] font-medium text-[#696158]">
+                          ACTIVE ROLE SPECIFICATION &middot;{' '}
+                          <span className="font-semibold text-[#181614]" translate="no">
+                            {activeNode.hostname} ({activeNode.badge})
+                          </span>
                         </div>
-                        <p className="mt-1 text-xs leading-relaxed text-[#c2c8d1]">{activeNode.summary}</p>
+                        <p className="mt-1 text-xs leading-[1.55] text-[#3D3833]">{activeNode.summary}</p>
                       </div>
-                      <div className="shrink-0 rounded-[6px] border border-[#232830] bg-[#060708] px-3 py-2 font-mono-tech text-[11px] text-[#c2c8d1]" translate="no">
-                        <div className="flex items-center gap-1.5 text-[#2ea043]">
-                          <Lock className="h-3 w-3" aria-hidden="true" />
+                      <div
+                        className="shrink-0 rounded-[6px] border border-[#DDD5C7] bg-[#FFFFFF] px-3 py-2 font-mono-tech text-[11px] text-[#3D3833]"
+                        translate="no"
+                      >
+                        <div className="flex items-center gap-1.5 font-medium text-[#236B48]">
+                          <KeyQuorumGlyph className="h-3.5 w-3.5 text-[#236B48]" />
                           <span>{activeNode.macPolicy}</span>
                         </div>
-                        <div className="mt-0.5 text-[#858e9c]">{activeNode.luksMode}</div>
+                        <div className="mt-0.5 text-[#696158]">{activeNode.luksMode}</div>
                       </div>
                     </div>
                   </div>
@@ -329,82 +298,83 @@ export function App() {
           </div>
         </section>
 
-        {/* /0.1 TOPOLOGY & ROLE ISOLATION BAND (Alternating Surface #0c0e11) */}
-        <section id="topology" className="scroll-mt-14 border-b border-[#232830] bg-[#0c0e11] py-16 lg:py-20">
+        {/* /0.1 TOPOLOGY & TRUST-BOUNDARY SEGMENTATION BAND (Bisque Clay #F3EFE7) */}
+        <section id="topology" className="scroll-mt-14 border-b border-[#DDD5C7] bg-[#F3EFE7] py-16 lg:py-20">
           <div className="mx-auto max-w-[1280px] px-6 lg:px-10">
             <AnimatedBeamTopology />
           </div>
         </section>
 
-        {/* /0.2 POST-BREACH FLIGHT RECORDER & MERKLE VAULT BAND (#08090a) */}
-        <section id="flight-recorder" className="scroll-mt-14 border-b border-[#232830] bg-[#08090a] py-16 lg:py-20">
+        {/* /0.2 POST-BREACH CRYPTOGRAPHIC FLIGHT RECORDER BAND (Kaolin #FAF8F4) */}
+        <section id="flight-recorder" className="scroll-mt-14 border-b border-[#DDD5C7] bg-[#FAF8F4] py-16 lg:py-20">
           <div className="mx-auto max-w-[1280px] px-6 lg:px-10">
             <FlightRecorderPanel />
           </div>
         </section>
 
-        {/* /0.3 SENTINEL AI FORENSIC & ANOMALY WORKBENCH BAND (#0c0e11) */}
-        <section id="sentinel-ai" className="scroll-mt-14 border-b border-[#232830] bg-[#0c0e11] py-16 lg:py-20">
+        {/* /0.3 STATISTICAL ANOMALY & GROUNDED FORENSIC ANALYSIS BAND (Bisque Clay #F3EFE7) */}
+        <section id="sentinel-ai" className="scroll-mt-14 border-b border-[#DDD5C7] bg-[#F3EFE7] py-16 lg:py-20">
           <div className="mx-auto max-w-[1280px] px-6 lg:px-10">
             <ForensicAICopilot />
           </div>
         </section>
 
-        {/* /0.4 OPENSCAP XCCDF EVIDENCE COMPARISON BAND (#08090a) */}
-        <section id="openscap" className="scroll-mt-14 border-b border-[#232830] bg-[#08090a] py-16 lg:py-20">
+        {/* /0.4 MEASURED OPENSCAP XCCDF AUDIT EVIDENCE BAND (Kaolin #FAF8F4) */}
+        <section id="openscap" className="scroll-mt-14 border-b border-[#DDD5C7] bg-[#FAF8F4] py-16 lg:py-20">
           <div className="mx-auto max-w-[1280px] px-6 lg:px-10">
             <OpenScapExplorer
-              rules={status.oscap_rules && status.oscap_rules.length > 0 ? status.oscap_rules : SAMPLE_OSCAP_RULES}
-              stockScore={stockScore}
+              rules={status.oscap_rules}
+              stockScore={status.stock_oscap_score}
               hspScore={displayScore ?? 0}
               isPendingScan={status.live && status.oscap_score == null}
             />
           </div>
         </section>
 
-        {/* /0.5 IMMUTABLE DELIVERY & OFF-HOST TELEMETRY TAIL BAND (#0c0e11) */}
-        <section id="delivery" className="scroll-mt-14 border-b border-[#232830] bg-[#0c0e11] py-16 lg:py-20">
+        {/* /0.5 REPRODUCIBLE DELIVERY & OFF-HOST TELEMETRY TAIL BAND (Bisque Clay #F3EFE7) */}
+        <section id="delivery" className="scroll-mt-14 border-b border-[#DDD5C7] bg-[#F3EFE7] py-16 lg:py-20">
           <div className="mx-auto max-w-[1280px] space-y-12 px-6 lg:px-10">
             <RolesAndBootcPanel />
 
-            {/* Off-Host Read-Only rsyslog-mtls Tail */}
+            {/* Read-Only Off-Host Mutual-TLS Telemetry Ledger */}
             <div className="hsp-panel overflow-hidden">
-              <div className="flex flex-col gap-2 border-b border-[#232830] bg-[#08090a] px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
+              <div className="flex flex-col gap-2 border-b border-[#DDD5C7] bg-[#ECE5D8] px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
                 <div>
-                  <h3 className="text-base font-semibold tracking-tight text-[#f3f4f6]">
-                    Off-host mTLS telemetry stream
+                  <h3 className="text-base font-semibold tracking-tight text-[#181614]">
+                    Off-host mutual-TLS syslog and audit ledger
                   </h3>
-                  <p className="mt-0.5 text-xs text-[#858e9c]">
-                    Read-only tail ingested from <code className="font-mono-tech text-[#c2c8d1]" translate="no">/var/log/hsp/remote/</code> on <span translate="no">hsp-mgmt</span>
+                  <p className="mt-0.5 text-xs text-[#3D3833]">
+                    Read-only tail ingested from{' '}
+                    <code className="font-mono-tech text-[#181614]" translate="no">
+                      /var/log/hsp/remote/
+                    </code>{' '}
+                    on <span translate="no">hsp-mgmt</span>; portal exposes zero state-mutating HTTP methods.
                   </p>
                 </div>
-                <span className="inline-flex items-center gap-1.5 self-start rounded-[4px] border border-[#232830] bg-[#101317] px-2.5 py-1 font-mono-tech text-[11px] text-[#c2c8d1] sm:self-auto">
-                  <CheckCircle2 className="h-3.5 w-3.5 text-[#2ea043]" aria-hidden="true" />
-                  Zero write endpoints exposed
-                </span>
+                <StatusBadge variant="ok" label="ZERO WRITE ENDPOINTS" showGlyph />
               </div>
 
-              <div className="divide-y divide-[#232830] bg-[#060708] font-mono-tech text-xs">
-                {(status.telemetry ?? SAMPLE_TELEMETRY).map((ev) => (
+              <div className="divide-y divide-[#DDD5C7] bg-[#FFFFFF] font-mono-tech text-xs">
+                {status.telemetry.map((ev) => (
                   <div
                     key={ev.id}
-                    className="flex flex-col gap-1.5 px-5 py-3 sm:flex-row sm:items-center sm:justify-between"
+                    className="flex flex-col gap-1.5 px-5 py-3 transition-colors hover:bg-[#FAF8F4] sm:flex-row sm:items-center sm:justify-between"
                   >
                     <div className="flex min-w-0 flex-wrap items-center gap-2.5">
-                      <span className="text-[11px] text-[#586170] tabular-nums" translate="no">
+                      <span className="text-[11px] text-[#696158] tabular-nums" translate="no">
                         {ev.ts}
                       </span>
                       <span
-                        className="rounded-[4px] border border-[#232830] bg-[#101317] px-2 py-0.5 text-[11px] font-medium text-[#f3f4f6]"
+                        className="rounded-[4px] border border-[#C2B6A3] bg-[#F3EFE7] px-2 py-0.5 text-[11px] font-medium text-[#181614]"
                         translate="no"
                       >
                         {ev.node}
                       </span>
-                      <span className="text-[11px] text-[#858e9c]" translate="no">
+                      <span className="text-[11px] font-medium text-[#B85032]" translate="no">
                         {ev.source}
                       </span>
                     </div>
-                    <div className="min-w-0 truncate text-[#c2c8d1]">{ev.message}</div>
+                    <div className="min-w-0 truncate text-[#3D3833]">{ev.message}</div>
                   </div>
                 ))}
               </div>
@@ -413,20 +383,24 @@ export function App() {
         </section>
       </main>
 
-      {/* Architectural Directory & Honest-Claims Footer */}
-      <footer className="bg-[#08090a] py-12">
-        <div className="mx-auto flex max-w-[1280px] flex-col justify-between gap-6 px-6 text-xs text-[#858e9c] sm:flex-row sm:items-center lg:px-10">
+      {/* Architectural Scope & Honest-Verification Footer */}
+      <footer className="bg-[#FAF8F4] py-12">
+        <div className="mx-auto flex max-w-[1280px] flex-col justify-between gap-6 px-6 text-xs text-[#696158] sm:flex-row sm:items-center lg:px-10">
           <div className="space-y-1">
-            <div className="font-semibold text-[#f3f4f6]" translate="no">
-              Hardened Server Platform (HSP) · Rocky Linux 9.9 (x86-64-v2)
+            <div className="font-semibold text-[#181614]" translate="no">
+              ZeroBlind &middot; Hardened Rocky Linux 9.9 Platform &amp; Forensic Flight Recorder
             </div>
-            <p className="max-w-2xl text-[#858e9c]">
-              Assessed against ComplianceAsCode OpenSCAP XCCDF technical controls (<code className="font-mono-tech text-[#c2c8d1]" translate="no">ssg-rl9-ds.xml</code>).
-              Formal third-party CIS, ISO&nbsp;27001, or FIPS&nbsp;140-3 certification is never claimed.
+            <p className="max-w-2xl leading-[1.55] text-[#3D3833]">
+              Evaluated against ComplianceAsCode OpenSCAP XCCDF technical controls (
+              <code className="font-mono-tech text-[#181614]" translate="no">
+                ssg-rl9-ds.xml
+              </code>
+              ). ZeroBlind provides measured configuration evidence and cryptographically signed off-host logs; formal
+              third-party CIS, ISO&nbsp;27001, or FIPS&nbsp;140-3 certification is not claimed.
             </p>
           </div>
-          <div className="font-mono-tech text-[11px] text-[#586170]" translate="no">
-            LOOPBACK 127.0.0.1:9443 · SSH BASTION TUNNEL
+          <div className="font-mono-tech text-[11px] text-[#696158]" translate="no">
+            LOOPBACK 127.0.0.1:9443 &middot; SSH BASTION TUNNEL
           </div>
         </div>
       </footer>

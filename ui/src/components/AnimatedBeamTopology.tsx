@@ -1,6 +1,14 @@
-import { useState } from 'react'
-import { Check, Copy, Lock, Pause, Play, ShieldAlert } from 'lucide-react'
+import React, { useState } from 'react'
 import { HSP_ROLES, type RoleSpec } from '../data/hspData'
+import { CodeTerminal } from './ui/CodeTerminal'
+import { SectionHeader } from './ui/SectionHeader'
+import { StatusBadge } from './ui/StatusBadge'
+import {
+  KeyQuorumGlyph,
+  PauseTransportGlyph,
+  PlayTransportGlyph,
+  ShieldBoundaryGlyph
+} from './ui/TechnicalIcons'
 
 const VLAN_LANES: Array<{
   laneId: string
@@ -25,85 +33,73 @@ const VLAN_LANES: Array<{
   },
   {
     laneId: 'LANE-03',
-    title: 'Control Bastion & Identity VLAN 20',
+    title: 'ZeroBlind Control Bastion & Identity VLAN 20',
     subnet: '10.20.0.0/24 (Admin Jump Net)',
-    policyNote: 'Ed25519 SSH + sudo I/O recording; Portal bound strictly to 127.0.0.1:9443',
+    policyNote: 'Ed25519 SSH + sudo I/O recording; ZeroBlind Portal bound strictly to 127.0.0.1:9443',
     roles: ['mgmt', 'idp']
   },
   {
     laneId: 'LANE-04',
-    title: 'One-Way Forensic Vault & Passive SPAN Sensor',
+    title: 'ZeroBlind Forensic Vault & Passive SPAN Sensor',
     subnet: '10.20.0.18:6514 mTLS · eth1 Promiscuous RX',
     policyNote: 'sshd masked on hsp-vault; 2-of-N ssh-keygen -Y hardware quorum required for export',
     roles: ['vault', 'tap']
   }
 ]
 
-export function AnimatedBeamTopology() {
+export function AnimatedBeamTopology(): React.JSX.Element {
   const [selectedId, setSelectedId] = useState<RoleSpec['id']>('vault')
   const [attackProbe, setAttackProbe] = useState(false)
   const [pulsePaused, setPulsePaused] = useState(false)
-  const [copied, setCopied] = useState(false)
 
   const selected = HSP_ROLES.find((r) => r.id === selectedId) ?? HSP_ROLES[0]
 
-  const handleCopy = () => {
-    navigator.clipboard?.writeText(selected.deployCmd)
-    setCopied(true)
-    setTimeout(() => setCopied(false), 1800)
-  }
-
   return (
     <div>
-      {/* Editorial Section Header (/0.1) */}
-      <div className="flex flex-col gap-4 border-b border-[#232830] pb-6 md:flex-row md:items-end md:justify-between">
-        <div>
-          <div className="font-mono-tech text-xs text-[#858e9c]">/0.1 NETWORK &amp; ROLE SEGMENTATION</div>
-          <h2 className="font-display mt-2 text-balance text-2xl font-semibold tracking-[-0.024em] text-[#f3f4f6] sm:text-[30px]">
-            Eight isolated server roles.{' '}
-            <span className="text-[#858e9c]">One primary trust boundary per machine.</span>
-          </h2>
-        </div>
+      <SectionHeader
+        index="0.1"
+        category="ZEROBLIND NETWORK & ROLE SEGMENTATION"
+        thesisPrimary="Eight isolated server roles."
+        thesisSecondary="One primary trust boundary per machine."
+        actions={
+          <>
+            <button
+              type="button"
+              onClick={() => setPulsePaused((p) => !p)}
+              aria-pressed={pulsePaused}
+              className="hsp-btn-secondary text-xs"
+            >
+              {pulsePaused ? (
+                <>
+                  <PlayTransportGlyph className="h-3.5 w-3.5" />
+                  <span>Resume flow pulse</span>
+                </>
+              ) : (
+                <>
+                  <PauseTransportGlyph className="h-3.5 w-3.5" />
+                  <span>Pause flow pulse</span>
+                </>
+              )}
+            </button>
 
-        <div className="flex flex-wrap items-center gap-2.5">
-          <button
-            type="button"
-            onClick={() => setPulsePaused((p) => !p)}
-            aria-pressed={pulsePaused}
-            className="hsp-btn-secondary text-xs"
-          >
-            {pulsePaused ? (
-              <>
-                <Play className="h-3.5 w-3.5" aria-hidden="true" />
-                <span>Resume flow pulse</span>
-              </>
-            ) : (
-              <>
-                <Pause className="h-3.5 w-3.5" aria-hidden="true" />
-                <span>Pause flow pulse</span>
-              </>
-            )}
-          </button>
+            <button
+              type="button"
+              onClick={() => setAttackProbe((v) => !v)}
+              aria-pressed={attackProbe}
+              className={`inline-flex min-h-[40px] items-center gap-2 rounded-[6px] border px-3.5 py-2 text-xs font-medium transition-colors ${
+                attackProbe
+                  ? 'border-[#B33229] bg-[#FCEBE9] text-[#B33229]'
+                  : 'border-[#C2B6A3] bg-[#FFFFFF] text-[#181614] hover:bg-[#ECE5D8]'
+              }`}
+            >
+              <ShieldBoundaryGlyph className="h-3.5 w-3.5" />
+              <span>{attackProbe ? 'Stop Lateral Probe' : 'Simulate Lateral Probe'}</span>
+            </button>
+          </>
+        }
+      />
 
-          <button
-            type="button"
-            onClick={() => setAttackProbe((v) => !v)}
-            aria-pressed={attackProbe}
-            className={`inline-flex min-h-[40px] items-center gap-2 rounded-[6px] border px-3.5 py-2 text-xs font-medium transition-colors ${
-              attackProbe
-                ? 'border-[#f85149] bg-[#f85149]/15 text-[#f85149]'
-                : 'border-[#323944] bg-[#101317] text-[#f3f4f6] hover:bg-[#161a20]'
-            }`}
-          >
-            <ShieldAlert className="h-3.5 w-3.5" aria-hidden="true" />
-            <span>{attackProbe ? 'Stop Lateral Probe' : 'Simulate Lateral Probe'}</span>
-          </button>
-        </div>
-      </div>
-
-      {/* Asymmetric 12-Column Engineering Schematic: 7-col VLAN Bus + 5-col Sticky Role Specification */}
       <div className="mt-8 grid grid-cols-1 gap-6 lg:grid-cols-12 lg:items-start">
-        {/* Left 7 Columns: 4-Tier VLAN Bus Schematic */}
         <div className="space-y-3 lg:col-span-7">
           {VLAN_LANES.map((lane) => {
             const laneRoles = lane.roles
@@ -112,36 +108,35 @@ export function AnimatedBeamTopology() {
 
             return (
               <div key={lane.laneId} className="hsp-panel p-4 sm:p-5">
-                <div className="flex flex-wrap items-baseline justify-between gap-2 border-b border-[#232830] pb-3">
+                <div className="flex flex-wrap items-baseline justify-between gap-2 border-b border-[#DDD5C7] pb-3">
                   <div className="flex items-center gap-2.5">
-                    <span className="font-mono-tech text-[11px] text-[#586170]" translate="no">
+                    <span className="font-mono-tech text-[11px] text-[#696158]" translate="no">
                       {lane.laneId}
                     </span>
-                    <h3 className="text-sm font-semibold text-[#f3f4f6]">{lane.title}</h3>
+                    <h3 className="text-sm font-semibold text-[#181614]">{lane.title}</h3>
                   </div>
-                  <span className="font-mono-tech text-xs text-[#858e9c] tabular-nums" translate="no">
+                  <span className="font-mono-tech text-xs text-[#696158] tabular-nums" translate="no">
                     {lane.subnet}
                   </span>
                 </div>
 
-                <p className="mt-2.5 text-xs text-[#858e9c]">{lane.policyNote}</p>
+                <p className="mt-2.5 text-xs text-[#3D3833]">{lane.policyNote}</p>
 
-                {/* Bus Wire Indicator */}
                 <div className="my-3 flex items-center gap-2" aria-hidden="true">
                   <span
-                    className={`h-1.5 w-1.5 rounded-full ${
+                    className={`h-2 w-2 rounded-full ${
                       attackProbe && lane.laneId !== 'LANE-01'
-                        ? 'bg-[#f85149]'
+                        ? 'bg-[#B33229]'
                         : !pulsePaused
-                          ? 'bg-[#2ea043] animate-pulse'
-                          : 'bg-[#586170]'
+                          ? 'bg-[#236B48] animate-pulse'
+                          : 'bg-[#8A8075]'
                     }`}
                   />
-                  <div className="h-[1px] flex-1 bg-[#232830]" />
-                  <span className="font-mono-tech text-[10px] text-[#586170]">
+                  <div className="h-[1px] flex-1 bg-[#DDD5C7]" />
+                  <span className="font-mono-tech text-[10px] text-[#696158]">
                     {attackProbe && lane.laneId !== 'LANE-01'
                       ? 'NFTABLES POLICY DROP'
-                      : 'MTLS :6514 → HSP-VAULT'}
+                      : 'ZEROBLIND MTLS :6514 → VAULT'}
                   </span>
                 </div>
 
@@ -157,27 +152,22 @@ export function AnimatedBeamTopology() {
                         aria-pressed={active}
                         className={`flex flex-col items-start rounded-[6px] border p-3.5 text-left transition-colors ${
                           active
-                            ? 'border-[#0071e3] bg-[#161a20]'
-                            : 'border-[#232830] bg-[#0c0e11] hover:border-[#323944] hover:bg-[#13171d]'
+                            ? 'border-[#B85032] bg-[#F9ECE7]'
+                            : 'border-[#DDD5C7] bg-[#FAF8F4] hover:border-[#C2B6A3] hover:bg-[#FFFFFF]'
                         }`}
                       >
                         <div className="flex w-full items-center justify-between gap-2">
-                          <span className="font-mono-tech text-xs font-semibold text-[#f3f4f6]" translate="no">
+                          <span className="font-mono-tech text-xs font-semibold text-[#181614]" translate="no">
                             {role.hostname}
                           </span>
-                          <span
-                            className={`rounded-[4px] border px-1.5 py-0.5 font-mono-tech text-[10px] font-medium ${
-                              dropped
-                                ? 'border-[#f85149]/40 bg-[#f85149]/10 text-[#f85149]'
-                                : 'border-[#2ea043]/30 bg-[#2ea043]/10 text-[#2ea043]'
-                            }`}
-                          >
-                            {dropped ? 'DROP IN' : role.badge}
-                          </span>
+                          <StatusBadge
+                            variant={dropped ? 'err' : 'ok'}
+                            label={dropped ? 'DROP IN' : role.badge}
+                          />
                         </div>
-                        <div className="mt-1 text-xs font-medium text-[#c2c8d1]">{role.name}</div>
-                        <div className="mt-2 font-mono-tech text-[11px] text-[#858e9c] tabular-nums" translate="no">
-                          Mgmt {role.mgmtIp} · Data {role.privIp}
+                        <div className="mt-1 text-xs font-medium text-[#3D3833]">{role.name}</div>
+                        <div className="mt-2 font-mono-tech text-[11px] text-[#696158] tabular-nums" translate="no">
+                          Mgmt {role.mgmtIp} &middot; Data {role.privIp}
                         </div>
                       </button>
                     )
@@ -188,30 +178,32 @@ export function AnimatedBeamTopology() {
           })}
         </div>
 
-        {/* Right 5 Columns: Technical Role Specification Dossier */}
         <div className="hsp-panel overflow-hidden lg:sticky lg:top-20 lg:col-span-5">
-          <div className="border-b border-[#232830] bg-[#08090a] px-5 py-4">
+          <div className="border-b border-[#DDD5C7] bg-[#ECE5D8] px-5 py-4">
             <div className="flex items-center justify-between">
-              <span className="font-mono-tech text-xs text-[#858e9c]" translate="no">
-                {selected.badge} · {selected.trustZone}
+              <span className="font-mono-tech text-xs text-[#696158]" translate="no">
+                {selected.badge} &middot; {selected.trustZone}
               </span>
-              <span className="font-mono-tech rounded-[4px] border border-[#232830] bg-[#161a20] px-2 py-0.5 text-[11px] text-[#f3f4f6]" translate="no">
+              <span
+                className="font-mono-tech rounded-[4px] border border-[#C2B6A3] bg-[#FFFFFF] px-2 py-0.5 text-[11px] font-semibold text-[#181614]"
+                translate="no"
+              >
                 {selected.hostname}
               </span>
             </div>
-            <h3 className="mt-2 text-lg font-semibold text-[#f3f4f6]">{selected.name}</h3>
-            <p className="mt-1.5 text-sm leading-relaxed text-[#c2c8d1]">{selected.summary}</p>
+            <h3 className="mt-2 text-lg font-semibold text-[#181614]">{selected.name}</h3>
+            <p className="mt-1.5 text-sm leading-relaxed text-[#3D3833]">{selected.summary}</p>
           </div>
 
-          <div className="divide-y divide-[#232830] px-5">
+          <div className="divide-y divide-[#DDD5C7] px-5">
             <div className="py-4">
-              <div className="font-mono-tech text-[11px] text-[#858e9c]">
+              <div className="font-mono-tech text-[11px] font-medium text-[#696158]">
                 DEFAULT-DENY NFTABLES ALLOWLIST
               </div>
               <ul className="mt-2.5 space-y-1.5">
                 {selected.portsAllowed.map((port) => (
-                  <li key={port} className="flex items-center gap-2 font-mono-tech text-xs text-[#f3f4f6]" translate="no">
-                    <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-[#0071e3]" />
+                  <li key={port} className="flex items-center gap-2 font-mono-tech text-xs text-[#181614]" translate="no">
+                    <span aria-hidden="true" className="h-1.5 w-1.5 bg-[#B85032]" />
                     <span>{port}</span>
                   </li>
                 ))}
@@ -219,41 +211,22 @@ export function AnimatedBeamTopology() {
             </div>
 
             <div className="py-4">
-              <div className="font-mono-tech text-[11px] text-[#858e9c]">
+              <div className="font-mono-tech text-[11px] font-medium text-[#696158]">
                 MANDATORY ACCESS CONTROL &amp; STORAGE
               </div>
-              <div className="mt-2 flex items-center gap-2 text-xs font-medium text-[#2ea043]" translate="no">
-                <Lock className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+              <div className="mt-2 flex items-center gap-2 text-xs font-medium text-[#236B48]" translate="no">
+                <KeyQuorumGlyph className="h-3.5 w-3.5 shrink-0" />
                 <span>{selected.macPolicy}</span>
               </div>
-              <div className="mt-1.5 font-mono-tech text-xs text-[#c2c8d1]">{selected.luksMode}</div>
+              <div className="mt-1.5 font-mono-tech text-xs text-[#3D3833]">{selected.luksMode}</div>
             </div>
 
             <div className="py-4">
-              <div className="flex items-center justify-between">
-                <span className="font-mono-tech text-[11px] text-[#858e9c]">PROVISIONING ENTRYPOINT</span>
-                <button
-                  type="button"
-                  onClick={handleCopy}
-                  aria-label="Copy role provisioning command"
-                  className="inline-flex min-h-[32px] items-center gap-1.5 rounded-[4px] border border-[#323944] bg-[#161a20] px-2.5 py-1 text-xs font-medium text-[#f3f4f6] transition-colors hover:bg-[#1d222a]"
-                >
-                  {copied ? (
-                    <>
-                      <Check className="h-3.5 w-3.5 text-[#2ea043]" aria-hidden="true" />
-                      <span>Copied</span>
-                    </>
-                  ) : (
-                    <>
-                      <Copy className="h-3.5 w-3.5" aria-hidden="true" />
-                      <span>Copy command</span>
-                    </>
-                  )}
-                </button>
-              </div>
-              <div className="hsp-terminal mt-2.5 overflow-x-auto px-3 py-2.5 text-xs text-[#c2c8d1]" translate="no">
-                {selected.deployCmd}
-              </div>
+              <CodeTerminal
+                title="ZEROBLIND ROLE PROVISIONING"
+                code={selected.deployCmd}
+                ariaLabel="Copy ZeroBlind role provisioning command"
+              />
             </div>
           </div>
         </div>

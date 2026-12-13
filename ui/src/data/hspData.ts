@@ -5,16 +5,16 @@ export interface RoleSpec {
   hostname: string
   mgmtIp: string
   privIp: string
+  ingressSummary: string
   trustZone:
     | 'Public Edge'
     | 'Private Data'
     | 'Management Bastion'
-    | 'Forensic Black Box'
+    | 'Forensic Vault'
     | 'Out-of-Band Sensor'
     | 'Internal Identity'
     | 'Internal Core'
-    | 'App Tier'
-  accent: string
+    | 'Application Tier'
   portsAllowed: string[]
   macPolicy: string
   luksMode: string
@@ -49,12 +49,13 @@ export const HSP_ROLES: RoleSpec[] = [
     hostname: 'hsp-gw',
     mgmtIp: '10.20.0.11',
     privIp: '10.30.0.11',
+    ingressSummary: 'TLS :443, SSH(VLAN 20)',
     trustZone: 'Public Edge',
-    accent: '#0071e3',
-    portsAllowed: ['80/tcp (redirect)', '443/tcp (TLS 1.2/1.3)', '22/tcp (Mgmt VLAN only)'],
-    macPolicy: 'SELinux Enforcing (httpd_t + hsp_gateway.te)',
-    luksMode: 'LUKS2 + TPM2 PCR7 + Off-Host Escrow',
-    summary: 'Terminates public TLS 1.2/1.3, enforces HSTS/CSP & rate limits, and proxies strictly to private backend tiers.',
+    portsAllowed: ['80/tcp (HTTPS redirect only)', '443/tcp (TLS 1.2/1.3)', '22/tcp (Mgmt VLAN 20 only)'],
+    macPolicy: 'SELinux Enforcing (httpd_t + hsp_gateway.pp)',
+    luksMode: 'LUKS2 + TPM 2.0 PCR 7 + Off-Host Escrow',
+    summary:
+      'Terminates public TLS 1.2/1.3 traffic, applies HSTS/CSP headers and connection rate limits, and forwards requests exclusively to isolated private backend addresses.',
     deployCmd: 'sudo bash scripts/install-hsp.sh --role gw'
   },
   {
@@ -64,12 +65,13 @@ export const HSP_ROLES: RoleSpec[] = [
     hostname: 'hsp-db',
     mgmtIp: '10.20.0.20',
     privIp: '10.30.0.20',
+    ingressSummary: 'PG :5432(VLAN 30), SSH(20)',
     trustZone: 'Private Data',
-    accent: '#2ea043',
-    portsAllowed: ['5432/tcp (10.30.0.0/24 TLS + scram-sha-256)', '22/tcp (Mgmt VLAN only)'],
-    macPolicy: 'SELinux Enforcing (postgresql_t + hsp_database.te)',
-    luksMode: 'LUKS2 (TPM2 default or Manual Console Opt-In)',
-    summary: 'Zero public NIC. Enforces mandatory PostgreSQL TLS, rejects remote superuser logins, and ships pg_dumpall restore drills.',
+    portsAllowed: ['5432/tcp (10.30.0.0/24 TLS + SCRAM-SHA-256)', '22/tcp (Mgmt VLAN 20 only)'],
+    macPolicy: 'SELinux Enforcing (postgresql_t + hsp_database.pp)',
+    luksMode: 'LUKS2 + TPM 2.0 PCR 7 (or manual console passphrase)',
+    summary:
+      'Operates without a public network interface. Requires TLS and SCRAM-SHA-256 authentication on VLAN 30, blocks remote superuser logins, and verifies encrypted pg_dumpall backups.',
     deployCmd: 'sudo bash scripts/install-hsp.sh --role db'
   },
   {
@@ -78,13 +80,14 @@ export const HSP_ROLES: RoleSpec[] = [
     name: 'Management Bastion',
     hostname: 'hsp-mgmt',
     mgmtIp: '10.20.0.10',
-    privIp: '—',
+    privIp: 'None',
+    ingressSummary: 'SSH :22, :9443(127.0.0.1)',
     trustZone: 'Management Bastion',
-    accent: '#0071e3',
-    portsAllowed: ['22/tcp (MFA + Mgmt VLAN)', '6514/tcp (mTLS rsyslog)', '1514-1515/tcp (Wazuh)'],
-    macPolicy: 'SELinux Enforcing (syslogd_t + hsp_mgmt.te)',
-    luksMode: 'LUKS2 + TPM2 PCR7 + Off-Host Escrow',
-    summary: 'Isolated administration jump host, Smallstep step-ca SSH/mTLS CA, Keylime TPM2+IMA verifier, and Wazuh SIEM manager.',
+    portsAllowed: ['22/tcp (Ed25519 + MFA on VLAN 20)', '6514/tcp (mTLS rsyslog)', '1514-1515/tcp (Wazuh)', '9443/tcp (127.0.0.1 loopback only)'],
+    macPolicy: 'SELinux Enforcing (syslogd_t + hsp_mgmt.pp)',
+    luksMode: 'LUKS2 + TPM 2.0 PCR 7 + Off-Host Escrow',
+    summary:
+      'Centralizes administrative SSH access with sudo PTY input/output recording, hosts the internal X.509/SSH authority and Wazuh manager, and binds the web portal strictly to loopback.',
     deployCmd: 'sudo bash scripts/install-hsp.sh --role mgmt'
   },
   {
@@ -93,13 +96,14 @@ export const HSP_ROLES: RoleSpec[] = [
     name: 'Forensic Flight Recorder',
     hostname: 'hsp-vault',
     mgmtIp: '10.20.0.18',
-    privIp: 'Air-Gapped',
-    trustZone: 'Forensic Black Box',
-    accent: '#2ea043',
-    portsAllowed: ['6514/tcp (Ingest-Only X.509-CN mTLS)', 'sshd MASKED (Console 2-of-N FIDO2 Quorum Only)'],
-    macPolicy: 'SELinux Enforcing (hsp_vault.te) + WORM chattr +a/+i',
-    luksMode: 'LUKS2 + TPM2 PCR7 + tpm2-openssl Hardware Sealer',
-    summary: 'Separated from hsp-mgmt. Seals LAUREL/auditd & heartbeats into RFC 6962 C2SP Merkle Transparency Logs + Restic append-only WORM.',
+    privIp: 'Ingest-Only',
+    ingressSummary: 'mTLS :6514 (0 SSH ports)',
+    trustZone: 'Forensic Vault',
+    portsAllowed: ['6514/tcp (Ingest-Only x509/name mTLS)', 'sshd.service masked (Console 2-of-N quorum only)'],
+    macPolicy: 'SELinux Enforcing (hsp_vault.pp) + WORM chattr +a/+i',
+    luksMode: 'LUKS2 + TPM 2.0 PCR 7 + Hardware ECDSA P-256 Sealer',
+    summary:
+      'Physically and logically separated from the management bastion. Masks SSH, ingests auditd and heartbeat streams over mutual TLS, and seals 60-second RFC 6962 Merkle batches.',
     deployCmd: 'sudo bash scripts/install-hsp.sh --role vault'
   },
   {
@@ -108,28 +112,30 @@ export const HSP_ROLES: RoleSpec[] = [
     name: 'Out-of-Band Zeek Tap',
     hostname: 'hsp-tap',
     mgmtIp: '10.20.0.19',
-    privIp: 'Passive SPAN RX',
+    privIp: 'SPAN RX Only',
+    ingressSummary: 'Promiscuous RX (0 IP)',
     trustZone: 'Out-of-Band Sensor',
-    accent: '#d29922',
-    portsAllowed: ['eth1 IP-less Promiscuous RX (0 TX)', '22/tcp (from hsp-mgmt 10.20.0.10 only)'],
+    portsAllowed: ['eth1 IP-less Promiscuous RX (TX disabled)', '22/tcp (from hsp-mgmt 10.20.0.10 only)'],
     macPolicy: 'SELinux Enforcing + nftables eth1 L3 drop',
-    luksMode: 'LUKS2 + TPM2 PCR7',
-    summary: 'Mirrors switch traffic out-of-band via Zeek/Suricata to quantify exact exfiltration bytes and prove negative DB blast radius.',
+    luksMode: 'LUKS2 + TPM 2.0 PCR 7',
+    summary:
+      'Captures switch-mirrored frames passively via Zeek and Suricata to measure exact outbound byte volumes and establish whether any TCP sessions reached hsp-db:5432.',
     deployCmd: 'sudo bash scripts/install-hsp.sh --role tap'
   },
   {
     id: 'idp',
     badge: 'Role D',
-    name: 'Identity Provider (OIDC/LDAP)',
+    name: 'Identity Provider (OIDC/LDAPS)',
     hostname: 'hsp-idp',
     mgmtIp: '10.20.0.15',
     privIp: '10.30.0.15',
+    ingressSummary: 'OIDC :443, LDAPS :636',
     trustZone: 'Internal Identity',
-    accent: '#858e9c',
-    portsAllowed: ['443/tcp (OIDC Internal)', '636/tcp (LDAPS)', '88/464 (Kerberos)', '22/tcp (Mgmt)'],
+    portsAllowed: ['443/tcp (Internal OIDC)', '636/tcp (LDAPS)', '88/464 (Kerberos)', '22/tcp (Mgmt VLAN 20)'],
     macPolicy: 'SELinux Enforcing + Rootless Podman',
-    luksMode: 'LUKS2 + TPM2 PCR7',
-    summary: 'Dedicated internal SSO/OIDC & LDAPS authority isolated from public web ingress and database storage.',
+    luksMode: 'LUKS2 + TPM 2.0 PCR 7',
+    summary:
+      'Isolates directory authentication and OIDC token issuance from public web ingress and relational database storage.',
     deployCmd: 'sudo bash scripts/install-hsp.sh --role idp'
   },
   {
@@ -138,49 +144,51 @@ export const HSP_ROLES: RoleSpec[] = [
     name: 'DNSSEC Validating Resolver',
     hostname: 'hsp-dns',
     mgmtIp: '10.20.0.12',
-    privIp: '—',
+    privIp: 'None',
+    ingressSummary: 'DNS :53 (Internal ACL)',
     trustZone: 'Internal Core',
-    accent: '#858e9c',
-    portsAllowed: ['53/udp+tcp (Campus VLANs only)', '22/tcp (Mgmt VLAN only)'],
+    portsAllowed: ['53/udp+tcp (Internal VLAN ACLs only)', '22/tcp (Mgmt VLAN 20 only)'],
     macPolicy: 'SELinux Enforcing (named_t / Unbound)',
-    luksMode: 'LUKS2 + TPM2 PCR7',
-    summary: 'Hardened Unbound DNSSEC resolver with QNAME minimisation and strict campus allow-lists (blocks amplification).',
+    luksMode: 'LUKS2 + TPM 2.0 PCR 7',
+    summary:
+      'Validates DNSSEC signatures with Unbound, enforces QNAME minimization, and restricts recursion to internal subnets to prevent open-resolver amplification.',
     deployCmd: 'sudo bash scripts/install-hsp.sh --role dns'
   },
   {
     id: 'app',
     badge: 'Role F',
-    name: 'Rootless App Tier (Quadlet)',
+    name: 'Rootless Application Tier',
     hostname: 'hsp-app',
     mgmtIp: '10.20.0.16',
     privIp: '10.30.0.16',
-    trustZone: 'App Tier',
-    accent: '#858e9c',
-    portsAllowed: ['8080/tcp (from hsp-gw 10.30.0.11 only)', '22/tcp (Mgmt VLAN only)'],
-    macPolicy: 'SELinux Enforcing + ReadOnly Rootless Podman',
-    luksMode: 'LUKS2 + TPM2 PCR7',
-    summary: 'Runs campus portals/workloads inside capability-dropped, read-only rootfs systemd Quadlet containers.',
+    ingressSummary: 'HTTP :8080 (from hsp-gw)',
+    trustZone: 'Application Tier',
+    portsAllowed: ['8080/tcp (from hsp-gw 10.30.0.11 only)', '22/tcp (Mgmt VLAN 20 only)'],
+    macPolicy: 'SELinux Enforcing + Read-Only Rootless Quadlet',
+    luksMode: 'LUKS2 + TPM 2.0 PCR 7',
+    summary:
+      'Executes application containers under unprivileged UIDs with read-only root filesystems and dropped Linux capabilities via systemd Quadlet units.',
     deployCmd: 'sudo bash scripts/install-hsp.sh --role app'
   }
 ]
 
 export const SAMPLE_OSCAP_RULES: OscapRule[] = [
-  { id: 'xccdf_rule_selinux_state', domain: 'MAC', title: 'Ensure SELinux state is Enforcing', severity: 'CRITICAL', stockStatus: 'PASS', hspStatus: 'PASS', controlRef: 'CIS 1.3.1.4' },
-  { id: 'xccdf_rule_sshd_disable_root_login', domain: 'Identity', title: 'Disable SSH root login (PermitRootLogin no)', severity: 'CRITICAL', stockStatus: 'FAIL', hspStatus: 'PASS', controlRef: 'CIS 5.1.20' },
-  { id: 'xccdf_rule_sshd_password_auth', domain: 'Identity', title: 'Enforce SSH key-only + MFA authentication', severity: 'CRITICAL', stockStatus: 'FAIL', hspStatus: 'PASS', controlRef: 'CIS 5.1.18' },
-  { id: 'xccdf_rule_nftables_default_drop', domain: 'Network', title: 'Enforce default-deny nftables input policy', severity: 'CRITICAL', stockStatus: 'FAIL', hspStatus: 'PASS', controlRef: 'CIS 4.2.4' },
-  { id: 'xccdf_rule_sudo_io_logging', domain: 'Audit', title: 'Require use_pty, log_input, log_output & /var/log/sudo.log', severity: 'HIGH', stockStatus: 'FAIL', hspStatus: 'PASS', controlRef: 'CIS 5.2.3' },
-  { id: 'xccdf_rule_rsyslog_mtls_offhost', domain: 'Telemetry', title: 'Forward security logs over x509/name mutual TLS', severity: 'HIGH', stockStatus: 'FAIL', hspStatus: 'PASS', controlRef: 'NIST AU-9' },
-  { id: 'xccdf_rule_aide_daily_timer', domain: 'Integrity', title: 'Initialize AIDE database and run daily verification', severity: 'HIGH', stockStatus: 'FAIL', hspStatus: 'PASS', controlRef: 'CIS 6.3.1' },
-  { id: 'xccdf_rule_luks2_tpm2_fde', domain: 'Storage', title: 'LUKS2 full-disk encryption with off-host key escrow', severity: 'HIGH', stockStatus: 'FAIL', hspStatus: 'PASS', controlRef: 'NIST SC-28' },
-  { id: 'xccdf_rule_kernel_unpriv_bpf', domain: 'Kernel', title: 'Disable unprivileged eBPF (unprivileged_bpf_disabled=1)', severity: 'MEDIUM', stockStatus: 'FAIL', hspStatus: 'PASS', controlRef: 'KSPP' },
-  { id: 'xccdf_rule_fips_140_validation', domain: 'Crypto', title: 'Hardware FIPS 140-3 validated module (explicitly excluded v1)', severity: 'MEDIUM', stockStatus: 'FAIL', hspStatus: 'EXCEPTION', controlRef: 'EXC-001' }
+  { id: 'xccdf_rule_selinux_state', domain: 'MAC', title: 'Ensure SELinux state is Enforcing across boot and runtime', severity: 'CRITICAL', stockStatus: 'PASS', hspStatus: 'PASS', controlRef: 'CIS 1.3.1.4' },
+  { id: 'xccdf_rule_sshd_disable_root_login', domain: 'Identity', title: 'Disable direct SSH root login (PermitRootLogin no)', severity: 'CRITICAL', stockStatus: 'FAIL', hspStatus: 'PASS', controlRef: 'CIS 5.1.20' },
+  { id: 'xccdf_rule_sshd_password_auth', domain: 'Identity', title: 'Require public-key authentication and disable SSH password login', severity: 'CRITICAL', stockStatus: 'FAIL', hspStatus: 'PASS', controlRef: 'CIS 5.1.18' },
+  { id: 'xccdf_rule_nftables_default_drop', domain: 'Network', title: 'Enforce default-drop nftables input and forward chains', severity: 'CRITICAL', stockStatus: 'FAIL', hspStatus: 'PASS', controlRef: 'CIS 4.2.4' },
+  { id: 'xccdf_rule_sudo_io_logging', domain: 'Audit', title: 'Enable sudo use_pty, log_input, log_output, and /var/log/sudo.log', severity: 'HIGH', stockStatus: 'FAIL', hspStatus: 'PASS', controlRef: 'CIS 5.2.3' },
+  { id: 'xccdf_rule_rsyslog_mtls_offhost', domain: 'Telemetry', title: 'Stream audit and syslog records off-host over x509/name mutual TLS', severity: 'HIGH', stockStatus: 'FAIL', hspStatus: 'PASS', controlRef: 'NIST AU-9' },
+  { id: 'xccdf_rule_aide_daily_timer', domain: 'Integrity', title: 'Initialize AIDE cryptographic file database and daily verification timer', severity: 'HIGH', stockStatus: 'FAIL', hspStatus: 'PASS', controlRef: 'CIS 6.3.1' },
+  { id: 'xccdf_rule_luks2_tpm2_fde', domain: 'Storage', title: 'Bind LUKS2 full-disk encryption to TPM 2.0 PCR 7 and purge build key', severity: 'HIGH', stockStatus: 'FAIL', hspStatus: 'PASS', controlRef: 'NIST SC-28' },
+  { id: 'xccdf_rule_kernel_unpriv_bpf', domain: 'Kernel', title: 'Restrict unprivileged eBPF syscalls (kernel.unprivileged_bpf_disabled=1)', severity: 'MEDIUM', stockStatus: 'FAIL', hspStatus: 'PASS', controlRef: 'KSPP' },
+  { id: 'xccdf_rule_fips_140_validation', domain: 'Crypto', title: 'Hardware FIPS 140-3 validated module (documented v1 scope waiver)', severity: 'MEDIUM', stockStatus: 'FAIL', hspStatus: 'EXCEPTION', controlRef: 'EXC-001' }
 ]
 
 export const SAMPLE_TELEMETRY: TelemetryEvent[] = [
-  { id: 'ev-1', ts: '15:42:08 UTC', node: 'hsp-mgmt', source: 'OpenSCAP', severity: 'INFO', message: 'ssg-rl9-ds.xml benchmark sealed — 0 unresolved CRITICAL findings' },
-  { id: 'ev-2', ts: '15:40:51 UTC', node: 'hsp-gw', source: 'mTLS rsyslog', severity: 'INFO', message: 'Verified x509/name client handshake from hsp-gw.hsp.local (10.20.0.11:6514)' },
-  { id: 'ev-3', ts: '15:38:19 UTC', node: 'hsp-db', source: 'Restic', severity: 'INFO', message: 'pg_dumpall snapshot encrypted off-host & verified (read-data-subset=5%)' },
-  { id: 'ev-4', ts: '15:35:04 UTC', node: 'hsp-gw', source: 'Wazuh FIM', severity: 'HIGH', message: 'Blocked probe on /etc/sudoers; auditd key hsp_sudoers forwarded to hsp-mgmt' },
-  { id: 'ev-5', ts: '15:31:44 UTC', node: 'hsp-db', source: 'auditd', severity: 'INFO', message: 'SELinux Enforcing (hsp_database.te) active; private 10.30.0.20:5432 TLS healthy' }
+  { id: 'ev-1', ts: '15:42:08 UTC', node: 'hsp-mgmt', source: 'OpenSCAP', severity: 'INFO', message: 'Evaluated ssg-rl9-ds.xml tailored profile; 0 unresolved CRITICAL findings' },
+  { id: 'ev-2', ts: '15:40:51 UTC', node: 'hsp-gw', source: 'mTLS rsyslog', severity: 'INFO', message: 'Completed x509/name mutual-TLS handshake from hsp-gw.hsp.local (10.20.0.11:6514)' },
+  { id: 'ev-3', ts: '15:38:19 UTC', node: 'hsp-db', source: 'Restic', severity: 'INFO', message: 'Encrypted pg_dumpall archive written and verified (read-data-subset=5%)' },
+  { id: 'ev-4', ts: '15:35:04 UTC', node: 'hsp-gw', source: 'Wazuh FIM', severity: 'HIGH', message: 'Recorded unauthorized read attempt on /etc/sudoers; audit key hsp_sudoers sealed' },
+  { id: 'ev-5', ts: '15:31:44 UTC', node: 'hsp-db', source: 'auditd', severity: 'INFO', message: 'Kernel audit rules locked (-e 2); PostgreSQL TLS listener active on 10.30.0.20:5432' }
 ]

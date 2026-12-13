@@ -1,7 +1,7 @@
 {
-  "name": "hsp-glass-portal",
+  "name": "zeroblind-portal-ui",
   "private": true,
-  "version": "2.0.0",
+  "version": "2.1.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -10,8 +10,6 @@
   },
   "dependencies": {
     "clsx": "^2.1.1",
-    "lucide-react": "^0.468.0",
-    "motion": "^12.0.0",
     "react": "^19.0.0",
     "react-dom": "^19.0.0",
     "tailwind-merge": "^2.6.0"
