@@ -362,7 +362,20 @@ def main():
         assert exfil_out["status"] == "CAPTURED_ZEEK_OOB_TAP"
         assert exfil_out["database_negative_proof"]["db_isolated_clean"] is True
 
-    print("[HSP-FLIGHT-RECORDER-TEST] ALL 13 CRYPTOGRAPHIC, MERKLE, ZEEK-TAP, AUDITD-HEX, QUORUM & DRILL TESTS PASSED.")
+        # 11. Sentinel AI (Shannon Entropy + MAD Z-Score + Evidence-Grounded RAG Citations)
+        ai_mod = load_mod("hsp-ai-analyst.py")
+        low_ent = ai_mod.shannon_entropy("ls -la /var/log")
+        high_ent = ai_mod.shannon_entropy("echo aW1wb3J0IHNvY2tldCxvcx9B1c2VyX3Rva2VuXzlY | base64 -d | sh")
+        assert high_ent > low_ent and high_ent >= 4.45, f"Expected high entropy >=4.45, got {high_ent}"
+        zs = ai_mod.modified_z_scores([100.0, 120.0, 110.0, 95.0, 5_000_000.0])
+        assert zs[-1] > 10.0, f"Expected MAD Z-score outlier >10, got {zs}"
+        ai_ctx = ai_mod.collect_evidence_context(evidence_dir=td / "drill-out", remote_log_dir=td / "no-logs", pack_dir=drill_pack)
+        ai_ctx["recent_logs"] = [{"host": "hsp-gw", "ts": "live", "program": "audit", "msg": "rm -rf /var/log/audit", "source_file": "hsp-gw.log"}]
+        ai_res = ai_mod.answer_query("Run anomaly and entropy scan", ai_ctx)
+        assert ai_res["anomalies"]["risk_score"] > 0
+        assert "chain-ledger.jsonl" in ai_res["citations"]
+
+    print("[HSP-FLIGHT-RECORDER-TEST] ALL 14 CRYPTOGRAPHIC, MERKLE, ZEEK-TAP, AUDITD-HEX, QUORUM, DRILL & SENTINEL-AI TESTS PASSED.")
 
 
 if __name__ == "__main__":

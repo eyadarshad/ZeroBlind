@@ -7,12 +7,14 @@ lang en_US.UTF-8
 keyboard --vckeymap=us --xlayouts='us'
 timezone UTC --utc
 selinux --enforcing
-firewall --enabled
+firewall --disabled
 firstboot --disabled
+url --mirrorlist="https://mirrors.rockylinux.org/mirrorlist?arch=x86_64&repo=BaseOS-9"
+repo --name="AppStream" --mirrorlist="https://mirrors.rockylinux.org/mirrorlist?arch=x86_64&repo=AppStream-9"
 
 bootloader --location=mbr --append="net.ifnames=0 biosdevname=0 audit=1 audit_backlog_limit=8192"
 
-network --bootproto=static --device=eth0 --ip=10.20.0.18 --netmask=255.255.255.0 --onboot=yes --activate --nodefroute --hostname=hsp-vault
+network --bootproto=static --device=eth0 --ip=10.20.0.18 --netmask=255.255.255.0 --gateway=10.20.0.1 --nameserver=1.1.1.1,8.8.8.8 --onboot=yes --activate --hostname=hsp-vault
 
 zerombr
 clearpart --all --initlabel
@@ -46,6 +48,8 @@ clevis
 clevis-luks
 clevis-dracut
 tpm2-tools
+gcc
+make
 python3
 ansible-core
 chrony
@@ -64,15 +68,19 @@ if [ -n "$OEM_DEV" ]; then
     mount -o ro "$OEM_DEV" /mnt/hspseed || true
     if [ -d /mnt/hspseed/hsp ]; then
         cp -a /mnt/hspseed/hsp/. /opt/hsp/
+        chown -R root:root /opt/hsp
+        chmod -R u+rwX,go+rX /opt/hsp
+        chmod 0755 /opt/hsp/scripts/*.sh 2>/dev/null || true
+        restorecon -RF /opt/hsp 2>/dev/null || true
     fi
     if [ -f /mnt/hspseed/allowed_custodians ]; then
         install -m 0644 /mnt/hspseed/allowed_custodians /etc/hsp-vault/allowed_custodians
     fi
+    if [ -f /mnt/hspseed/admin_pw_hash ]; then
+        usermod -p "$(cat /mnt/hspseed/admin_pw_hash)" hspcustodian || true
+    fi
     umount /mnt/hspseed || true
 fi
-
-# Force immediate password change on first physical console break-glass login
-chage -d 0 hspcustodian || true
 
 # Bind LUKS2 to TPM2 PCR7 and immediately PURGE the temporary build passphrase
 LUKS_DEV=$(blkid -t TYPE=crypto_LUKS -o device | head -n 1 || true)
@@ -85,8 +93,8 @@ if [ -n "$LUKS_DEV" ] && [ -c /dev/tpmrm0 ]; then
     fi
 fi
 
-if [ -x /opt/hsp/scripts/install-hsp.sh ]; then
-    /opt/hsp/scripts/install-hsp.sh --role vault --non-interactive --skip-dnf
+if [ -f /opt/hsp/scripts/install-hsp.sh ]; then
+    bash /opt/hsp/scripts/install-hsp.sh --role vault --non-interactive --skip-dnf
 fi
 %end
 

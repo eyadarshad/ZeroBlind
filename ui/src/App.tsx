@@ -6,6 +6,7 @@ import { LiquidGlassCard } from './components/ui/LiquidGlassCard'
 import { NumberTicker, ScrollParallaxColumn } from './components/ui/MotionPrimitives'
 import { AnimatedBeamTopology } from './components/AnimatedBeamTopology'
 import { FlightRecorderPanel } from './components/FlightRecorderPanel'
+import { ForensicAICopilot } from './components/ForensicAICopilot'
 import { OpenScapExplorer } from './components/OpenScapExplorer'
 import { RolesAndBootcPanel } from './components/RolesAndBootcPanel'
 
@@ -82,6 +83,7 @@ export function App() {
             <a href="#bento" className="hover:text-white transition-colors">Posture</a>
             <a href="#topology" className="hover:text-white transition-colors">Topology</a>
             <a href="#flight-recorder" className="hover:text-white transition-colors">Flight Recorder</a>
+            <a href="#sentinel-ai" className="hover:text-white transition-colors">Sentinel AI</a>
             <a href="#openscap" className="hover:text-white transition-colors">OpenSCAP</a>
             <a href="#delivery" className="hover:text-white transition-colors">Packer & bootc</a>
           </div>
@@ -220,6 +222,11 @@ export function App() {
         {/* Post-Breach Flight Recorder & RFC 6962 Merkle Transparency Vault */}
         <section id="flight-recorder">
           <FlightRecorderPanel />
+        </section>
+
+        {/* HSP Sentinel AI — Evidence-Grounded Forensic & Anomaly Copilot */}
+        <section id="sentinel-ai">
+          <ForensicAICopilot />
         </section>
 
         {/* Interactive OpenSCAP Before/After Evidence Explorer */}

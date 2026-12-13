@@ -9,6 +9,7 @@ Security & Honesty Invariants:
   3. Parses live off-host telemetry from /var/log/hsp/remote/ and blocks static path traversal.
 """
 import argparse
+import importlib.util
 import json
 import os
 import socket
@@ -20,6 +21,21 @@ DIST_DIR = Path(os.environ.get("HSP_UI_DIST", str(ROOT / "ui" / "dist"))).resolv
 EVIDENCE_DIR = Path(os.environ.get("HSP_EVIDENCE_DIR", "/var/lib/hsp/evidence"))
 REMOTE_LOG_DIR = Path(os.environ.get("HSP_REMOTE_LOG_DIR", "/var/log/hsp/remote"))
 CONF_DIR = Path(os.environ.get("HSP_CONF_DIR", "/etc/hsp"))
+
+
+def _load_ai_analyst():
+    mod_path = Path(__file__).resolve().parent / "hsp-ai-analyst.py"
+    if not mod_path.is_file():
+        return None
+    spec = importlib.util.spec_from_file_location("hsp_ai_analyst", mod_path)
+    if not spec or not spec.loader:
+        return None
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+AI_ANALYST = _load_ai_analyst()
 
 
 def read_json_safe(path: Path):
@@ -162,19 +178,29 @@ class ReadOnlyPortalHandler(SimpleHTTPRequestHandler):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, directory=str(DIST_DIR), **kwargs)
 
+    def _send_json(self, payload: dict, status_code: int = 200):
+        body = json.dumps(payload).encode("utf-8")
+        self.send_response(status_code)
+        self.send_header("Content-Type", "application/json")
+        self.send_header("Cache-Control", "no-store")
+        self.send_header("X-Content-Type-Options", "nosniff")
+        self.send_header("X-Frame-Options", "DENY")
+        self.send_header("Content-Security-Policy", "default-src 'self'; connect-src 'self'; style-src 'self' 'unsafe-inline';")
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
     def do_GET(self):
         clean_path = self.path.split("?", 1)[0].split("#", 1)[0]
         if clean_path == "/api/status":
-            body = json.dumps(build_status()).encode("utf-8")
-            self.send_response(200)
-            self.send_header("Content-Type", "application/json")
-            self.send_header("Cache-Control", "no-store")
-            self.send_header("X-Content-Type-Options", "nosniff")
-            self.send_header("X-Frame-Options", "DENY")
-            self.send_header("Content-Security-Policy", "default-src 'self'; style-src 'self' 'unsafe-inline';")
-            self.send_header("Content-Length", str(len(body)))
-            self.end_headers()
-            self.wfile.write(body)
+            self._send_json(build_status())
+            return
+        if clean_path == "/api/ai/insights":
+            if AI_ANALYST is None:
+                self._send_json({"error": "AI analyst module unavailable"}, 503)
+                return
+            ctx = AI_ANALYST.collect_evidence_context(EVIDENCE_DIR, REMOTE_LOG_DIR)
+            self._send_json(AI_ANALYST.answer_query("Summarize cluster security posture, anomalies, and forensic readiness.", ctx))
             return
 
         candidate = (DIST_DIR / clean_path.lstrip("/")).resolve()
@@ -186,6 +212,24 @@ class ReadOnlyPortalHandler(SimpleHTTPRequestHandler):
         super().do_GET()
 
     def do_POST(self):
+        clean_path = self.path.split("?", 1)[0].split("#", 1)[0]
+        if clean_path == "/api/ai/chat":
+            if AI_ANALYST is None:
+                self._send_json({"error": "AI analyst module unavailable"}, 503)
+                return
+            length = int(self.headers.get("Content-Length", "0") or "0")
+            if length <= 0 or length > 4096:
+                self._send_json({"error": "Invalid request payload length (max 4096 bytes)"}, 400)
+                return
+            try:
+                req_obj = json.loads(self.rfile.read(length).decode("utf-8"))
+                query = str(req_obj.get("query", "")).strip()[:500]
+            except Exception:
+                self._send_json({"error": "Malformed JSON payload"}, 400)
+                return
+            ctx = AI_ANALYST.collect_evidence_context(EVIDENCE_DIR, REMOTE_LOG_DIR)
+            self._send_json(AI_ANALYST.answer_query(query, ctx))
+            return
         self.send_error(405, "Method Not Allowed (Read-Only Portal)")
 
     def do_PUT(self):

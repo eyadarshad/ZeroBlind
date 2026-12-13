@@ -1,4 +1,4 @@
-﻿<#
+<#
 .SYNOPSIS
   Hardened Server Platform (HSP) — 1-Command 5-Node Rocky Linux 9 Cluster Launcher (Docker Desktop).
   Tailored for 16 GB RAM / <30 GB free disk Windows PCs: builds the Liquid Glass UI, boots all 5

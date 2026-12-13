@@ -1,4 +1,4 @@
-﻿<#
+<#
 .SYNOPSIS
   Hardened Server Platform (HSP) — Native Windows Hyper-V 4-VM Rocky Linux 9 Lab Builder.
   Requires ZERO VMware license and ZERO third-party mkisofs.exe (uses built-in Windows IMAPI2 COM
@@ -152,10 +152,10 @@ $DefaultSwitch = if (Get-VMSwitch -Name "Default Switch" -ErrorAction SilentlyCo
 
 # 5. Provision 4 Core Gen-2 UEFI Secure Boot + vTPM VMs (6.5 GB total RAM footprint)
 $Specs = @(
-    @{ Name = "hsp-gw";    RamMB = 1536; DiskGB = 24; Switches = @($DefaultSwitch, "HSP-Mgmt-VLAN20", "HSP-Data-VLAN30") },
-    @{ Name = "hsp-db";    RamMB = 1536; DiskGB = 24; Switches = @("HSP-Mgmt-VLAN20", "HSP-Data-VLAN30") },
-    @{ Name = "hsp-mgmt";  RamMB = 2048; DiskGB = 28; Switches = @("HSP-Mgmt-VLAN20", $DefaultSwitch) },
-    @{ Name = "hsp-vault"; RamMB = 1536; DiskGB = 28; Switches = @("HSP-Mgmt-VLAN20") }
+    @{ Name = "hsp-gw";    RamMB = 1536; DiskGB = 48; Switches = @($DefaultSwitch, "HSP-Mgmt-VLAN20", "HSP-Data-VLAN30") },
+    @{ Name = "hsp-db";    RamMB = 1536; DiskGB = 48; Switches = @("HSP-Mgmt-VLAN20", "HSP-Data-VLAN30") },
+    @{ Name = "hsp-mgmt";  RamMB = 2048; DiskGB = 48; Switches = @("HSP-Mgmt-VLAN20", $DefaultSwitch) },
+    @{ Name = "hsp-vault"; RamMB = 1536; DiskGB = 48; Switches = @("HSP-Mgmt-VLAN20") }
 )
 
 foreach ($s in $Specs) {
@@ -166,7 +166,9 @@ foreach ($s in $Specs) {
     }
     $vhdx = Join-Path $VmDir "$n\$n.vhdx"
     New-Item -ItemType Directory -Force -Path (Split-Path $vhdx) | Out-Null
-    New-VM -Name $n -Generation 2 -MemoryStartupBytes ($s.RamMB * 1MB) -NewVHDPath $vhdx -NewVHDSizeBytes ($s.DiskGB * 1GB) -SwitchName $s.Switches[0] | Out-Null
+    New-VM -Name $n -Path $VmDir -Generation 2 -MemoryStartupBytes ($s.RamMB * 1MB) -NewVHDPath $vhdx -NewVHDSizeBytes ($s.DiskGB * 1GB) -SwitchName $s.Switches[0] | Out-Null
+    Set-VMMemory -VMName $n -DynamicMemoryEnabled $false -StartupBytes ($s.RamMB * 1MB)
+    Set-VM -VMName $n -AutomaticStopAction ShutDown
     Set-VMProcessor -VMName $n -Count 2
     Set-VMFirmware -VMName $n -EnableSecureBoot On -SecureBootTemplate "MicrosoftUEFICertificateAuthority"
 

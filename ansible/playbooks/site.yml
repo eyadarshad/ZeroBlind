@@ -93,11 +93,25 @@
           - python3
           - chrony
         state: present
+      when: not (hsp_skip_dnf | default(false) | bool)
+
+    - name: Restore SELinux contexts on /opt/hsp when staged from ISO9660/UDF seed media
+      ansible.builtin.command: "restorecon -RF {{ hsp_root }}"
+      changed_when: false
+      failed_when: false
 
     - name: Create hspadmins group and HSP directories
       ansible.builtin.group:
         name: hspadmins
         state: present
+
+    - name: Ensure named admin account hspadmin belongs to AllowGroups hspadmins
+      ansible.builtin.user:
+        name: hspadmin
+        groups: hspadmins
+        append: true
+      failed_when: false
+      when: effective_role != 'vault'
 
     - name: Ensure HSP directories exist with strict permissions
       ansible.builtin.file:
@@ -178,6 +192,12 @@
         mode: "0644"
       notify: Reload sysctl
 
+    - name: Ensure OpenSSH host keys exist before sshd -t config validation (chroot and vault safe)
+      ansible.builtin.command: ssh-keygen -A
+      args:
+        creates: /etc/ssh/ssh_host_ed25519_key
+      when: effective_role != 'vault'
+
     - name: Deploy hardened SSH configuration drop-in
       ansible.builtin.copy:
         src: "{{ hsp_root }}/profiles/baseline/sshd-hsp.conf"
@@ -187,6 +207,7 @@
         group: root
         mode: "0600"
         validate: /usr/sbin/sshd -t -f %s
+      when: effective_role != 'vault'
       notify: Reload sshd
 
     - name: Deploy logged least-privilege sudoers policy (with log_input/log_output)
@@ -281,6 +302,14 @@
         daemon_reload: true
       when: effective_role != 'vault'
 
+    - name: Stop, disable, and mask firewalld so HSP default-deny nftables policy is sole firewall
+      ansible.builtin.systemd:
+        name: firewalld
+        enabled: false
+        state: stopped
+        masked: true
+      failed_when: false
+
     - name: Enable core security services (auditd, nftables, rsyslog, chronyd; sshd excluded on vault)
       ansible.builtin.systemd:
         name: "{{ item }}"
@@ -338,6 +367,7 @@
 
     - name: Include Wazuh FIM/SIEM & optional ClamAV/YARA tasks
       ansible.builtin.include_tasks: ../roles/wazuh/tasks/main.yml
+      when: not (hsp_skip_dnf | default(false) | bool)
 
     - name: Include Extra Institutional Roles (idp, dns, app)
       ansible.builtin.include_tasks: ../roles/extra_roles/tasks/main.yml
@@ -373,6 +403,7 @@
           ansible.builtin.dnf:
             name: nginx
             state: present
+          when: not (hsp_skip_dnf | default(false) | bool)
 
         - name: Ensure Nginx gateway directories exist
           ansible.builtin.file:
@@ -467,6 +498,7 @@
               - postgresql-server
               - postgresql
             state: present
+          when: not (hsp_skip_dnf | default(false) | bool)
 
         - name: Initialize PostgreSQL data directory if absent
           ansible.builtin.command: postgresql-setup --initdb
@@ -581,6 +613,26 @@
             owner: root
             group: hspportal
             mode: "0750"
+
+        - name: Permit hspadmins local SSH tunnel strictly to loopback portal 127.0.0.1:9443 on hsp-mgmt
+          ansible.builtin.copy:
+            content: |
+              Match Group hspadmins
+                  DisableForwarding no
+                  AllowTcpForwarding local
+                  PermitOpen 127.0.0.1:9443
+            dest: /etc/ssh/sshd_config.d/99-zz-hsp-mgmt-portal-tunnel.conf
+            owner: root
+            group: root
+            mode: "0600"
+            validate: /usr/sbin/sshd -t -f %s
+          register: mgmt_sshd_tunnel
+
+        - name: Reload sshd when hsp-mgmt portal tunnel drop-in changes
+          ansible.builtin.systemd:
+            name: sshd
+            state: reloaded
+          when: mgmt_sshd_tunnel.changed
 
         - name: Deploy loopback read-only hsp-portal systemd service (127.0.0.1:9443)
           ansible.builtin.copy:

@@ -60,7 +60,10 @@ if [[ "$ROOT_DIR" != "/opt/hsp" ]]; then
     cp -a "$ROOT_DIR"/. /opt/hsp/
     ROOT_DIR="/opt/hsp"
 fi
-chmod +x /opt/hsp/scripts/*.sh /opt/hsp/build/*/*.sh /opt/hsp/profiles/roles/role-gw/*.sh 2>/dev/null || true
+chown -R root:root /opt/hsp 2>/dev/null || true
+chmod -R u+rwX,go+rX /opt/hsp 2>/dev/null || true
+chmod 0755 /opt/hsp/scripts/*.sh /opt/hsp/scripts/*.py /opt/hsp/build/*/*.sh /opt/hsp/profiles/roles/role-gw/*.sh 2>/dev/null || true
+restorecon -RF /opt/hsp 2>/dev/null || true
 
 mkdir -p /etc/hsp/tls /etc/hsp/keys
 chmod 0750 /etc/hsp/tls
@@ -102,7 +105,7 @@ fi
 
 # Delegate full configuration to authoritative Ansible playbook
 ansible-playbook -c local -i 127.0.0.1, "$ROOT_DIR/ansible/playbooks/site.yml" \
-    --limit localhost -e "hsp_role=$ROLE hsp_repo_root=/opt/hsp hsp_non_interactive=$NON_INTERACTIVE"
+    --limit localhost -e "hsp_role=$ROLE hsp_repo_root=/opt/hsp hsp_non_interactive=$NON_INTERACTIVE hsp_skip_dnf=$SKIP_DNF"
 
 ln -sf /opt/hsp/scripts/hsp-status.sh /usr/local/bin/hsp-status
 
