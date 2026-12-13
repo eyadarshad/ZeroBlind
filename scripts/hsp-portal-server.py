@@ -8,6 +8,8 @@ Security & Honesty Invariants:
      and real OpenSCAP summary JSON (returning null/UNVERIFIED when unscanned).
   3. Parses live off-host telemetry from /var/log/hsp/remote/ and blocks static path traversal.
 """
+from __future__ import annotations
+
 import argparse
 import importlib.util
 import json

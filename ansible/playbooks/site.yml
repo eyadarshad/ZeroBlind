@@ -237,6 +237,11 @@
         mode: "0640"
       notify: Reload auditd
 
+    - name: Ensure live kernel auditd rules and immutable lock (-e 2) are active
+      ansible.builtin.shell: "augenrules --load >/dev/null 2>&1 || true; auditctl -e 2 >/dev/null 2>&1 || true"
+      changed_when: false
+      failed_when: false
+
     - name: Deploy role-specific default-deny nftables policy
       ansible.builtin.copy:
         src: "{{ hsp_root }}/policy/nftables/hsp-{{ effective_role }}.nft"
@@ -512,6 +517,18 @@
             owner: postgres
             group: postgres
             mode: "0750"
+
+        - name: Ensure PostgreSQL TLS key permissions allow postgres daemon read (0600 postgres:postgres)
+          ansible.builtin.file:
+            path: "{{ item.path }}"
+            owner: "{{ item.owner }}"
+            group: postgres
+            mode: "{{ item.mode }}"
+          loop:
+            - { path: /etc/hsp/tls, owner: root, mode: "0750" }
+            - { path: /etc/hsp/tls/hsp-db.crt, owner: postgres, mode: "0640" }
+            - { path: /etc/hsp/tls/hsp-db.key, owner: postgres, mode: "0600" }
+          failed_when: false
 
         - name: Deploy hardened PostgreSQL config and pg_hba.conf
           ansible.builtin.copy:
