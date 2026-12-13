@@ -11,11 +11,9 @@ import {
 import {
   ArrowRight,
   CheckCircle2,
-  Eye,
   Lock,
   Play,
   RotateCcw,
-  Shield,
   ShieldAlert,
   Terminal,
   XCircle
@@ -201,9 +199,11 @@ export function PitchExperience({ status, onEnterConsole }: PitchExperienceProps
           className="zb-titanium-nav mx-auto flex h-14 max-w-6xl items-center justify-between rounded-full px-5 sm:px-7"
         >
           <a href="#pitch-top" className="flex items-center gap-3 text-sm font-semibold tracking-tight text-[#F7F4EE]">
-            <span className="flex h-7 w-7 items-center justify-center rounded-full border border-[#D4845A]/50 bg-[#D4845A]/15 text-[#E5A97C]">
-              <Shield className="h-3.5 w-3.5" />
-            </span>
+            <img
+              src="/logo.png"
+              alt="ZeroBlind"
+              className="h-8 w-8 rounded-full object-contain drop-shadow-[0_0_12px_rgba(245,130,32,0.45)]"
+            />
             <span className="text-base font-semibold tracking-[-0.02em]" translate="no">
               ZeroBlind
             </span>
@@ -262,7 +262,7 @@ export function PitchExperience({ status, onEnterConsole }: PitchExperienceProps
               transition={{ duration: 0.55 }}
               className="inline-flex items-center gap-2.5 rounded-full border border-[#D4845A]/35 bg-[#D4845A]/10 px-3.5 py-1 text-[11px] font-medium tracking-wide text-[#E5A97C] uppercase"
             >
-              <span className="h-1.5 w-1.5 rounded-full bg-[#D4845A]" />
+              <img src="/logo.png" alt="" aria-hidden="true" className="h-4 w-4 rounded-full object-contain" />
               <span>Hardened Rocky Linux 9 &middot; Cryptographic Flight Recorder</span>
             </motion.div>
 
@@ -782,6 +782,16 @@ export function PitchExperience({ status, onEnterConsole }: PitchExperienceProps
             />
 
             <div className="relative z-10 mx-auto max-w-2xl">
+              <div className="mb-4 flex justify-center">
+                <motion.img
+                  src="/logo.png"
+                  alt="ZeroBlind"
+                  animate={{ scale: [1, 1.05, 1] }}
+                  transition={{ duration: 3.6, repeat: Infinity, ease: 'easeInOut' }}
+                  className="h-16 w-16 rounded-full object-contain drop-shadow-[0_0_24px_rgba(245,130,32,0.5)]"
+                />
+              </div>
+
               <div className="inline-flex items-center gap-2 rounded-full border border-[#EAE3D5]/15 bg-white/[0.04] px-3.5 py-1 text-xs font-medium text-[#EAE3D5]/80">
                 <Terminal className="h-3.5 w-3.5 text-[#E5A97C]" />
                 <span>Live Operational Handoff &middot; 127.0.0.1:9443</span>
@@ -806,7 +816,7 @@ export function PitchExperience({ status, onEnterConsole }: PitchExperienceProps
                   whileTap={{ scale: 0.97 }}
                   className="inline-flex cursor-pointer items-center gap-3 rounded-full bg-[#F7F4EE] px-8 py-4 text-sm font-semibold text-[#07080A] shadow-[0_18px_48px_-10px_rgba(247,244,238,0.45)] transition-colors hover:bg-white sm:text-base"
                 >
-                  <Eye className="h-4 w-4 text-[#B85032]" />
+                  <img src="/logo.png" alt="" aria-hidden="true" className="h-5 w-5 rounded-full object-contain" />
                   <span>Enter ZeroBlind Control Panel</span>
                   <ArrowRight className="h-4 w-4" />
                 </motion.button>
@@ -817,10 +827,13 @@ export function PitchExperience({ status, onEnterConsole }: PitchExperienceProps
       </section>
 
       <footer className="border-t border-[#EAE3D5]/10 py-10 text-center text-xs text-[#EAE3D5]/45">
-        <div className="mx-auto max-w-6xl px-6">
-          ZeroBlind &middot; Hardened Rocky Linux 9.9 Platform &amp; Cryptographic Flight Recorder &middot; Measured via
-          OpenSCAP (<code className="font-mono-tech">ssg-rl9-ds.xml</code>); formal CIS/ISO/FIPS certification is not
-          claimed.
+        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-center gap-2.5 px-6">
+          <img src="/logo.png" alt="ZeroBlind" className="h-5 w-5 rounded-full object-contain" />
+          <span>
+            ZeroBlind &middot; Hardened Rocky Linux 9.9 Platform &amp; Cryptographic Flight Recorder &middot; Measured via
+            OpenSCAP (<code className="font-mono-tech">ssg-rl9-ds.xml</code>); formal CIS/ISO/FIPS certification is not
+            claimed.
+          </span>
         </div>
       </footer>
     </div>
@@ -853,7 +866,11 @@ function HeroStratumPlate({
       }`}
     >
       <div className="flex items-center justify-between">
-        <span className="h-2 w-2 rounded-full" style={{ backgroundColor: accent }} />
+        {isVault ? (
+          <img src="/logo.png" alt="ZeroBlind Vault" className="h-4 w-4 rounded-full object-contain" />
+        ) : (
+          <span className="h-2 w-2 rounded-full" style={{ backgroundColor: accent }} />
+        )}
         <span className="font-mono-tech text-[10px] tracking-wider text-[#EAE3D5]/60 uppercase">{subtitle}</span>
       </div>
       <div className="flex items-center justify-between border-t border-white/10 pt-2.5">

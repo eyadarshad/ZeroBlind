@@ -9,7 +9,6 @@ import {
   FileCheck2,
   Send,
   Server,
-  Shield,
   SlidersHorizontal,
   Sparkles,
   XCircle
@@ -227,10 +226,12 @@ export function ControlPanelView({ status, onReturnToPitch }: ControlPanelViewPr
               <span className="hidden sm:inline">Pitch</span>
             </motion.button>
 
-            <div className="flex items-center gap-2">
-              <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-[#181614] text-[#FAF8F4]">
-                <Shield className="h-3.5 w-3.5" />
-              </span>
+            <div className="flex items-center gap-2.5">
+              <img
+                src="/logo.png"
+                alt="ZeroBlind"
+                className="h-7 w-7 rounded-full object-contain drop-shadow-[0_2px_6px_rgba(245,130,32,0.3)]"
+              />
               <span className="text-sm font-semibold tracking-tight text-[#181614]" translate="no">
                 ZeroBlind
               </span>
@@ -346,9 +347,12 @@ export function ControlPanelView({ status, onReturnToPitch }: ControlPanelViewPr
                       </motion.button>
                     ))}
                   </div>
-                  <span className="font-mono-tech text-[11px] text-[#756D63]" translate="no">
-                    {insight.engine_mode}
-                  </span>
+                  <div className="flex items-center gap-2">
+                    <img src="/logo.png" alt="" aria-hidden="true" className="h-4 w-4 rounded-full object-contain" />
+                    <span className="font-mono-tech text-[11px] text-[#756D63]" translate="no">
+                      {insight.engine_mode}
+                    </span>
+                  </div>
                 </div>
 
                 {/* Chat Log */}
@@ -370,17 +374,25 @@ export function ControlPanelView({ status, onReturnToPitch }: ControlPanelViewPr
                       }`}
                     >
                       {t.role === 'assistant' ? (
-                        <ul className="space-y-1.5">
-                          {t.text
-                            .split('\n')
-                            .filter((l) => l.trim().length > 0)
-                            .map((line, lIdx) => (
-                              <li key={lIdx} className="flex items-start gap-2">
-                                <span className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-[#B85032]" />
-                                <span>{renderCleanTokens(line)}</span>
-                              </li>
-                            ))}
-                        </ul>
+                        <div>
+                          <div className="mb-2 flex items-center gap-2 border-b border-[#EFECE4] pb-2">
+                            <img src="/logo.png" alt="ZeroBlind Sentinel AI" className="h-4 w-4 rounded-full object-contain" />
+                            <span className="text-[11px] font-semibold tracking-tight text-[#5C554D]" translate="no">
+                              ZeroBlind Sentinel AI
+                            </span>
+                          </div>
+                          <ul className="space-y-1.5">
+                            {t.text
+                              .split('\n')
+                              .filter((l) => l.trim().length > 0)
+                              .map((line, lIdx) => (
+                                <li key={lIdx} className="flex items-start gap-2">
+                                  <span className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-[#B85032]" />
+                                  <span>{renderCleanTokens(line)}</span>
+                                </li>
+                              ))}
+                          </ul>
+                        </div>
                       ) : (
                         <div>{t.text}</div>
                       )}
