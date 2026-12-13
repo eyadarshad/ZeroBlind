@@ -1,244 +1,263 @@
 import { useState } from 'react'
-import { AnimatePresence, motion } from 'motion/react'
-import { ShieldAlert, ShieldCheck, Lock, Server, Database, Globe, KeyRound, Network, Box, HardDriveDownload, Radar } from 'lucide-react'
+import { Check, Copy, Lock, Pause, Play, ShieldAlert } from 'lucide-react'
 import { HSP_ROLES, type RoleSpec } from '../data/hspData'
-import { LiquidGlassCard } from './ui/LiquidGlassCard'
 
-const ROLE_ICONS: Record<RoleSpec['id'], typeof Globe> = {
-  gw: Globe,
-  db: Database,
-  mgmt: Server,
-  vault: HardDriveDownload,
-  tap: Radar,
-  idp: KeyRound,
-  dns: Network,
-  app: Box
-}
+const VLAN_LANES: Array<{
+  laneId: string
+  title: string
+  subnet: string
+  policyNote: string
+  roles: Array<RoleSpec['id']>
+}> = [
+  {
+    laneId: 'LANE-01',
+    title: 'Public DMZ & Edge Ingress',
+    subnet: 'WAN → 10.20.0.11 / 10.30.0.11',
+    policyNote: 'Terminates TCP 80/443 only; SELinux httpd_t restricted to loopback :8080',
+    roles: ['gw', 'dns']
+  },
+  {
+    laneId: 'LANE-02',
+    title: 'Private Application & Database VLAN 30',
+    subnet: '10.30.0.0/24 (Host-Isolated L2)',
+    policyNote: 'Zero public NIC; PostgreSQL :5432 accepts TLS + SCRAM-SHA-256 from VLAN 30 only',
+    roles: ['app', 'db']
+  },
+  {
+    laneId: 'LANE-03',
+    title: 'Control Bastion & Identity VLAN 20',
+    subnet: '10.20.0.0/24 (Admin Jump Net)',
+    policyNote: 'Ed25519 SSH + sudo I/O recording; Portal bound strictly to 127.0.0.1:9443',
+    roles: ['mgmt', 'idp']
+  },
+  {
+    laneId: 'LANE-04',
+    title: 'One-Way Forensic Vault & Passive SPAN Sensor',
+    subnet: '10.20.0.18:6514 mTLS · eth1 Promiscuous RX',
+    policyNote: 'sshd masked on hsp-vault; 2-of-N ssh-keygen -Y hardware quorum required for export',
+    roles: ['vault', 'tap']
+  }
+]
 
-/**
- * MagicUI-inspired interactive Animated Beam Topology across all 6 isolated HSP trust roles.
- * Includes live "Simulate Public Attack Probe" mode demonstrating nftables default-deny blocking.
- */
 export function AnimatedBeamTopology() {
-  const [selectedId, setSelectedId] = useState<RoleSpec['id']>('gw')
-  const [attackMode, setAttackMode] = useState(false)
+  const [selectedId, setSelectedId] = useState<RoleSpec['id']>('vault')
+  const [attackProbe, setAttackProbe] = useState(false)
+  const [pulsePaused, setPulsePaused] = useState(false)
+  const [copied, setCopied] = useState(false)
 
   const selected = HSP_ROLES.find((r) => r.id === selectedId) ?? HSP_ROLES[0]
 
+  const handleCopy = () => {
+    navigator.clipboard?.writeText(selected.deployCmd)
+    setCopied(true)
+    setTimeout(() => setCopied(false), 1800)
+  }
+
   return (
-    <LiquidGlassCard className="p-6 md:p-8" spotlightColor="rgba(94, 92, 230, 0.16)" hoverLift={false}>
-      <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
+    <div>
+      {/* Editorial Section Header (/0.1) */}
+      <div className="flex flex-col gap-4 border-b border-[#232830] pb-6 md:flex-row md:items-end md:justify-between">
         <div>
-          <span className="inline-flex items-center gap-1.5 rounded-full border border-white/10 bg-white/5 px-3 py-1 text-[11px] font-medium text-[#64D2FF]">
-            <ShieldCheck className="h-3.5 w-3.5" /> One Server, One Primary Trust Role
-          </span>
-          <h3 className="mt-2.5 text-2xl font-semibold tracking-tight text-white">
-            Zero-Trust VLAN Segmentation Topology
-          </h3>
-          <p className="mt-1 text-sm text-white/60">
-            Click any isolated tier to inspect SELinux enforcement, nftables allow-lists, and LUKS2 encryption.
-          </p>
+          <div className="font-mono-tech text-xs text-[#858e9c]">/0.1 NETWORK &amp; ROLE SEGMENTATION</div>
+          <h2 className="font-display mt-2 text-balance text-2xl font-semibold tracking-[-0.024em] text-[#f3f4f6] sm:text-[30px]">
+            Eight isolated server roles.{' '}
+            <span className="text-[#858e9c]">One primary trust boundary per machine.</span>
+          </h2>
         </div>
 
-        <motion.button
-          whileTap={{ scale: 0.96 }}
-          onClick={() => setAttackMode((v) => !v)}
-          className={`inline-flex items-center gap-2 rounded-full px-4 py-2 text-xs font-semibold transition-all cursor-pointer ${
-            attackMode
-              ? 'bg-[#FF453A]/20 text-[#FF6961] border border-[#FF453A]/40 shadow-[0_0_24px_rgba(255,69,58,0.28)]'
-              : 'bg-white/8 text-white/85 border border-white/15 hover:bg-white/12'
-          }`}
-        >
-          <ShieldAlert className="h-4 w-4" />
-          {attackMode ? 'Attack Probe Active (Blocked at Edge)' : 'Simulate Public Attack Probe'}
-        </motion.button>
+        <div className="flex flex-wrap items-center gap-2.5">
+          <button
+            type="button"
+            onClick={() => setPulsePaused((p) => !p)}
+            aria-pressed={pulsePaused}
+            className="hsp-btn-secondary text-xs"
+          >
+            {pulsePaused ? (
+              <>
+                <Play className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>Resume flow pulse</span>
+              </>
+            ) : (
+              <>
+                <Pause className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>Pause flow pulse</span>
+              </>
+            )}
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setAttackProbe((v) => !v)}
+            aria-pressed={attackProbe}
+            className={`inline-flex min-h-[40px] items-center gap-2 rounded-[6px] border px-3.5 py-2 text-xs font-medium transition-colors ${
+              attackProbe
+                ? 'border-[#f85149] bg-[#f85149]/15 text-[#f85149]'
+                : 'border-[#323944] bg-[#101317] text-[#f3f4f6] hover:bg-[#161a20]'
+            }`}
+          >
+            <ShieldAlert className="h-3.5 w-3.5" aria-hidden="true" />
+            <span>{attackProbe ? 'Stop Lateral Probe' : 'Simulate Lateral Probe'}</span>
+          </button>
+        </div>
       </div>
 
-      {/* Interactive SVG Beam Stage + Role Nodes */}
-      <div className="relative mt-8 rounded-2xl border border-white/10 bg-[#04070D]/80 p-5 md:p-7 overflow-hidden">
-        <div className="bg-grid-subtle pointer-events-none absolute inset-0 opacity-60" />
-
-        {/* Animated SVG Data Beams connecting tiers */}
-        <svg
-          viewBox="0 0 900 220"
-          className="pointer-events-none absolute inset-0 hidden h-full w-full lg:block"
-          preserveAspectRatio="none"
-        >
-          <defs>
-            <linearGradient id="beamBlue" x1="0%" y1="0%" x2="100%" y2="0%">
-              <stop offset="0%" stopColor="#0A84FF" stopOpacity="0.1" />
-              <stop offset="50%" stopColor="#0A84FF" stopOpacity="0.95" />
-              <stop offset="100%" stopColor="#30D158" stopOpacity="0.2" />
-            </linearGradient>
-            <linearGradient id="beamRed" x1="0%" y1="0%" x2="100%" y2="0%">
-              <stop offset="0%" stopColor="#FF453A" stopOpacity="0.95" />
-              <stop offset="100%" stopColor="#FF453A" stopOpacity="0.15" />
-            </linearGradient>
-          </defs>
-
-          {/* Legitimate Private VLAN Flow: GW -> APP -> DB */}
-          <path d="M 180 65 C 280 65, 330 65, 430 65" stroke="rgba(255,255,255,0.08)" strokeWidth="2" fill="none" />
-          <motion.path
-            d="M 180 65 C 280 65, 330 65, 430 65"
-            stroke="url(#beamBlue)"
-            strokeWidth="2.5"
-            strokeDasharray="16 140"
-            fill="none"
-            animate={{ strokeDashoffset: [156, 0] }}
-            transition={{ repeat: Infinity, duration: 2.2, ease: 'linear' }}
-          />
-
-          <path d="M 470 65 C 580 65, 620 65, 720 65" stroke="rgba(255,255,255,0.08)" strokeWidth="2" fill="none" />
-          <motion.path
-            d="M 470 65 C 580 65, 620 65, 720 65"
-            stroke="url(#beamBlue)"
-            strokeWidth="2.5"
-            strokeDasharray="16 140"
-            fill="none"
-            animate={{ strokeDashoffset: [156, 0] }}
-            transition={{ repeat: Infinity, duration: 2.2, delay: 0.6, ease: 'linear' }}
-          />
-
-          {/* mTLS Telemetry & Wazuh Flow down to MGMT */}
-          <path d="M 180 155 C 320 155, 520 155, 720 155" stroke="rgba(191,90,242,0.12)" strokeWidth="2" fill="none" />
-          <motion.path
-            d="M 180 155 C 320 155, 520 155, 720 155"
-            stroke="#BF5AF2"
-            strokeOpacity="0.85"
-            strokeWidth="2"
-            strokeDasharray="12 120"
-            fill="none"
-            animate={{ strokeDashoffset: [132, 0] }}
-            transition={{ repeat: Infinity, duration: 2.8, ease: 'linear' }}
-          />
-
-          {/* Blocked Attack Probe Beam when attackMode is active */}
-          {attackMode && (
-            <motion.path
-              d="M 40 30 C 160 10, 420 10, 680 42"
-              stroke="url(#beamRed)"
-              strokeWidth="2.5"
-              strokeDasharray="8 8"
-              fill="none"
-              initial={{ pathLength: 0, opacity: 0 }}
-              animate={{ pathLength: 0.42, opacity: 1 }}
-              transition={{ duration: 0.7, ease: 'easeOut' }}
-            />
-          )}
-        </svg>
-
-        <div className="relative z-10 grid grid-cols-1 gap-3.5 sm:grid-cols-2 lg:grid-cols-3">
-          {HSP_ROLES.map((role) => {
-            const Icon = ROLE_ICONS[role.id]
-            const active = role.id === selectedId
-            const blockedByAttack =
-              attackMode && (role.id === 'db' || role.id === 'mgmt' || role.id === 'vault' || role.id === 'tap' || role.id === 'idp')
+      {/* Asymmetric 12-Column Engineering Schematic: 7-col VLAN Bus + 5-col Sticky Role Specification */}
+      <div className="mt-8 grid grid-cols-1 gap-6 lg:grid-cols-12 lg:items-start">
+        {/* Left 7 Columns: 4-Tier VLAN Bus Schematic */}
+        <div className="space-y-3 lg:col-span-7">
+          {VLAN_LANES.map((lane) => {
+            const laneRoles = lane.roles
+              .map((id) => HSP_ROLES.find((r) => r.id === id))
+              .filter((r): r is RoleSpec => Boolean(r))
 
             return (
-              <motion.button
-                key={role.id}
-                onClick={() => setSelectedId(role.id)}
-                whileHover={{ scale: 1.015 }}
-                whileTap={{ scale: 0.985 }}
-                className={`relative flex flex-col items-start rounded-2xl border p-4 text-left transition-all cursor-pointer ${
-                  active
-                    ? 'border-white/30 bg-white/10 shadow-[0_8px_32px_rgba(0,0,0,0.45)]'
-                    : 'border-white/8 bg-white/[0.03] hover:border-white/18 hover:bg-white/[0.06]'
-                }`}
-              >
-                {active && (
-                  <motion.div
-                    layoutId="activeTopologyRing"
-                    className="pointer-events-none absolute inset-0 rounded-2xl border-2"
-                    style={{ borderColor: role.accent }}
-                    transition={{ type: 'spring', stiffness: 360, damping: 28 }}
-                  />
-                )}
-
-                <div className="flex w-full items-center justify-between">
+              <div key={lane.laneId} className="hsp-panel p-4 sm:p-5">
+                <div className="flex flex-wrap items-baseline justify-between gap-2 border-b border-[#232830] pb-3">
                   <div className="flex items-center gap-2.5">
-                    <div
-                      className="flex h-9 w-9 items-center justify-center rounded-xl border border-white/10"
-                      style={{ backgroundColor: `${role.accent}22`, color: role.accent }}
-                    >
-                      <Icon className="h-4.5 w-4.5" />
-                    </div>
-                    <div>
-                      <div className="text-[11px] font-medium uppercase tracking-wider text-white/50">
-                        {role.badge} · {role.hostname}
-                      </div>
-                      <div className="text-sm font-semibold text-white">{role.name}</div>
-                    </div>
+                    <span className="font-mono-tech text-[11px] text-[#586170]" translate="no">
+                      {lane.laneId}
+                    </span>
+                    <h3 className="text-sm font-semibold text-[#f3f4f6]">{lane.title}</h3>
                   </div>
-                  {blockedByAttack ? (
-                    <span className="rounded-full bg-[#FF453A]/20 px-2 py-0.5 text-[10px] font-semibold text-[#FF6961]">
-                      DROP
-                    </span>
-                  ) : (
-                    <span className="rounded-full bg-[#30D158]/15 px-2 py-0.5 text-[10px] font-semibold text-[#30D158]">
-                      ENFORCING
-                    </span>
-                  )}
+                  <span className="font-mono-tech text-xs text-[#858e9c] tabular-nums" translate="no">
+                    {lane.subnet}
+                  </span>
                 </div>
 
-                <div className="mt-3 flex flex-wrap gap-1.5 text-[11px] text-white/65 tabular-nums">
-                  <span className="rounded-md bg-black/40 px-2 py-0.5 border border-white/8">
-                    Mgmt: {role.mgmtIp}
-                  </span>
-                  <span className="rounded-md bg-black/40 px-2 py-0.5 border border-white/8">
-                    Priv: {role.privIp}
+                <p className="mt-2.5 text-xs text-[#858e9c]">{lane.policyNote}</p>
+
+                {/* Bus Wire Indicator */}
+                <div className="my-3 flex items-center gap-2" aria-hidden="true">
+                  <span
+                    className={`h-1.5 w-1.5 rounded-full ${
+                      attackProbe && lane.laneId !== 'LANE-01'
+                        ? 'bg-[#f85149]'
+                        : !pulsePaused
+                          ? 'bg-[#2ea043] animate-pulse'
+                          : 'bg-[#586170]'
+                    }`}
+                  />
+                  <div className="h-[1px] flex-1 bg-[#232830]" />
+                  <span className="font-mono-tech text-[10px] text-[#586170]">
+                    {attackProbe && lane.laneId !== 'LANE-01'
+                      ? 'NFTABLES POLICY DROP'
+                      : 'MTLS :6514 → HSP-VAULT'}
                   </span>
                 </div>
-              </motion.button>
+
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                  {laneRoles.map((role) => {
+                    const active = role.id === selected.id
+                    const dropped = attackProbe && role.id !== 'gw'
+                    return (
+                      <button
+                        key={role.id}
+                        type="button"
+                        onClick={() => setSelectedId(role.id)}
+                        aria-pressed={active}
+                        className={`flex flex-col items-start rounded-[6px] border p-3.5 text-left transition-colors ${
+                          active
+                            ? 'border-[#0071e3] bg-[#161a20]'
+                            : 'border-[#232830] bg-[#0c0e11] hover:border-[#323944] hover:bg-[#13171d]'
+                        }`}
+                      >
+                        <div className="flex w-full items-center justify-between gap-2">
+                          <span className="font-mono-tech text-xs font-semibold text-[#f3f4f6]" translate="no">
+                            {role.hostname}
+                          </span>
+                          <span
+                            className={`rounded-[4px] border px-1.5 py-0.5 font-mono-tech text-[10px] font-medium ${
+                              dropped
+                                ? 'border-[#f85149]/40 bg-[#f85149]/10 text-[#f85149]'
+                                : 'border-[#2ea043]/30 bg-[#2ea043]/10 text-[#2ea043]'
+                            }`}
+                          >
+                            {dropped ? 'DROP IN' : role.badge}
+                          </span>
+                        </div>
+                        <div className="mt-1 text-xs font-medium text-[#c2c8d1]">{role.name}</div>
+                        <div className="mt-2 font-mono-tech text-[11px] text-[#858e9c] tabular-nums" translate="no">
+                          Mgmt {role.mgmtIp} · Data {role.privIp}
+                        </div>
+                      </button>
+                    )
+                  })}
+                </div>
+              </div>
             )
           })}
         </div>
-      </div>
 
-      {/* Morphing Detail Inspector Sheet */}
-      <AnimatePresence mode="wait">
-        <motion.div
-          key={selected.id}
-          initial={{ opacity: 0, y: 12 }}
-          animate={{ opacity: 1, y: 0 }}
-          exit={{ opacity: 0, y: -8 }}
-          transition={{ duration: 0.24, ease: [0.22, 1, 0.36, 1] }}
-          className="mt-5 grid grid-cols-1 gap-4 rounded-2xl border border-white/10 bg-white/[0.03] p-5 md:grid-cols-3"
-        >
-          <div>
-            <div className="text-xs font-medium uppercase tracking-wider text-white/45">Role Boundary</div>
-            <div className="mt-1 text-base font-semibold text-white">
-              {selected.hostname} ({selected.trustZone})
+        {/* Right 5 Columns: Technical Role Specification Dossier */}
+        <div className="hsp-panel overflow-hidden lg:sticky lg:top-20 lg:col-span-5">
+          <div className="border-b border-[#232830] bg-[#08090a] px-5 py-4">
+            <div className="flex items-center justify-between">
+              <span className="font-mono-tech text-xs text-[#858e9c]" translate="no">
+                {selected.badge} · {selected.trustZone}
+              </span>
+              <span className="font-mono-tech rounded-[4px] border border-[#232830] bg-[#161a20] px-2 py-0.5 text-[11px] text-[#f3f4f6]" translate="no">
+                {selected.hostname}
+              </span>
             </div>
-            <p className="mt-1.5 text-xs leading-relaxed text-white/65">{selected.summary}</p>
+            <h3 className="mt-2 text-lg font-semibold text-[#f3f4f6]">{selected.name}</h3>
+            <p className="mt-1.5 text-sm leading-relaxed text-[#c2c8d1]">{selected.summary}</p>
           </div>
 
-          <div>
-            <div className="text-xs font-medium uppercase tracking-wider text-white/45">nftables Allow-List</div>
-            <ul className="mt-2 space-y-1.5">
-              {selected.portsAllowed.map((p) => (
-                <li key={p} className="flex items-center gap-2 text-xs text-white/80">
-                  <span className="h-1.5 w-1.5 rounded-full" style={{ backgroundColor: selected.accent }} />
-                  <code className="font-mono text-[11px]">{p}</code>
-                </li>
-              ))}
-            </ul>
-          </div>
-
-          <div className="space-y-2.5">
-            <div>
-              <div className="text-xs font-medium uppercase tracking-wider text-white/45">MAC & Disk Encryption</div>
-              <div className="mt-1 flex items-center gap-1.5 text-xs text-[#30D158]">
-                <Lock className="h-3.5 w-3.5" /> {selected.macPolicy}
+          <div className="divide-y divide-[#232830] px-5">
+            <div className="py-4">
+              <div className="font-mono-tech text-[11px] text-[#858e9c]">
+                DEFAULT-DENY NFTABLES ALLOWLIST
               </div>
-              <div className="mt-1 text-xs text-white/70">{selected.luksMode}</div>
+              <ul className="mt-2.5 space-y-1.5">
+                {selected.portsAllowed.map((port) => (
+                  <li key={port} className="flex items-center gap-2 font-mono-tech text-xs text-[#f3f4f6]" translate="no">
+                    <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-[#0071e3]" />
+                    <span>{port}</span>
+                  </li>
+                ))}
+              </ul>
             </div>
-            <div className="rounded-xl bg-black/50 px-3 py-2 border border-white/8">
-              <code className="block truncate font-mono text-[11px] text-[#64D2FF]">{selected.deployCmd}</code>
+
+            <div className="py-4">
+              <div className="font-mono-tech text-[11px] text-[#858e9c]">
+                MANDATORY ACCESS CONTROL &amp; STORAGE
+              </div>
+              <div className="mt-2 flex items-center gap-2 text-xs font-medium text-[#2ea043]" translate="no">
+                <Lock className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                <span>{selected.macPolicy}</span>
+              </div>
+              <div className="mt-1.5 font-mono-tech text-xs text-[#c2c8d1]">{selected.luksMode}</div>
+            </div>
+
+            <div className="py-4">
+              <div className="flex items-center justify-between">
+                <span className="font-mono-tech text-[11px] text-[#858e9c]">PROVISIONING ENTRYPOINT</span>
+                <button
+                  type="button"
+                  onClick={handleCopy}
+                  aria-label="Copy role provisioning command"
+                  className="inline-flex min-h-[32px] items-center gap-1.5 rounded-[4px] border border-[#323944] bg-[#161a20] px-2.5 py-1 text-xs font-medium text-[#f3f4f6] transition-colors hover:bg-[#1d222a]"
+                >
+                  {copied ? (
+                    <>
+                      <Check className="h-3.5 w-3.5 text-[#2ea043]" aria-hidden="true" />
+                      <span>Copied</span>
+                    </>
+                  ) : (
+                    <>
+                      <Copy className="h-3.5 w-3.5" aria-hidden="true" />
+                      <span>Copy command</span>
+                    </>
+                  )}
+                </button>
+              </div>
+              <div className="hsp-terminal mt-2.5 overflow-x-auto px-3 py-2.5 text-xs text-[#c2c8d1]" translate="no">
+                {selected.deployCmd}
+              </div>
             </div>
           </div>
-        </motion.div>
-      </AnimatePresence>
-    </LiquidGlassCard>
+        </div>
+      </div>
+    </div>
   )
 }
