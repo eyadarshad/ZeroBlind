@@ -289,9 +289,13 @@ export function ControlPanelView({ status, onReturnToPitch }: ControlPanelViewPr
           </motion.div>
 
           <motion.div whileHover={{ y: -2 }} className="zb-clay-card p-4">
-            <div className="text-[11px] font-medium text-[#756D63]">OpenSCAP Score</div>
+            <div className="text-[11px] font-medium text-[#756D63]">
+              {scoreVal !== null ? 'OpenSCAP Score' : 'Runtime Smoke Checks'}
+            </div>
             <div className="font-mono-tech mt-1 text-base font-semibold text-[#181614] tabular-nums">
-              {scoreVal !== null ? `${scoreVal}%` : 'Pending Scan'}
+              {scoreVal !== null
+                ? `${scoreVal}%`
+                : `${status.oscap_rules.filter((r) => r.hspStatus === 'PASS').length}/${status.oscap_rules.length} PASS`}
             </div>
           </motion.div>
 
@@ -376,22 +380,30 @@ export function ControlPanelView({ status, onReturnToPitch }: ControlPanelViewPr
                       {t.role === 'assistant' ? (
                         <div>
                           <div className="mb-2 flex items-center gap-2 border-b border-[#EFECE4] pb-2">
-                            <img src="/logo.png" alt="ZeroBlind Sentinel AI" className="h-4 w-4 rounded-full object-contain" />
+                            <img src="/logo.png" alt="" aria-hidden="true" className="h-4 w-4 rounded-full object-contain" />
                             <span className="text-[11px] font-semibold tracking-tight text-[#5C554D]" translate="no">
                               ZeroBlind Sentinel AI
                             </span>
                           </div>
-                          <ul className="space-y-1.5">
+                          <div className="space-y-2">
                             {t.text
                               .split('\n')
                               .filter((l) => l.trim().length > 0)
-                              .map((line, lIdx) => (
-                                <li key={lIdx} className="flex items-start gap-2">
-                                  <span className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-[#B85032]" />
-                                  <span>{renderCleanTokens(line)}</span>
-                                </li>
-                              ))}
-                          </ul>
+                              .map((line, lIdx) => {
+                                const trimmed = line.trim()
+                                const isBullet = /^[•*-]\s+/.test(trimmed)
+                                return isBullet ? (
+                                  <div key={lIdx} className="flex items-start gap-2">
+                                    <span className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-[#B85032]" />
+                                    <span>{renderCleanTokens(trimmed)}</span>
+                                  </div>
+                                ) : (
+                                  <p key={lIdx} className="leading-relaxed">
+                                    {renderCleanTokens(trimmed)}
+                                  </p>
+                                )
+                              })}
+                          </div>
                         </div>
                       ) : (
                         <div>{t.text}</div>

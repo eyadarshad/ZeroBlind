@@ -279,20 +279,58 @@ def analyze_anomalies(ctx: dict[str, Any]) -> dict[str, Any]:
 
 
 def _try_llm_synthesis(query: str, compact_rag: dict[str, Any]) -> tuple[str | None, str]:
-    """Optional live LLM call (local Ollama or OpenAI-compatible API) strictly grounded in compact_rag."""
+    """Optional live LLM call (Google Gemini API, local Ollama, or OpenAI-compatible API) grounded in compact_rag."""
+    gemini_key = (
+        os.environ.get("GEMINI_API_KEY", "").strip()
+        or os.environ.get("GOOGLE_API_KEY", "").strip()
+        or os.environ.get("HSP_GEMINI_API_KEY", "").strip()
+    )
     ollama_url = os.environ.get("HSP_OLLAMA_URL", "").strip()
     api_url = os.environ.get("HSP_AI_API_URL", "").strip()
     api_key = os.environ.get("HSP_AI_API_KEY", "").strip()
     model = os.environ.get("HSP_AI_MODEL", "llama3.2:3b").strip()
 
     sys_prompt = (
-        "You are ZeroBlind Sentinel AI, an evidence-grounded DFIR & Rocky Linux 9 security analyst. "
-        "Answer ONLY using facts present in the JSON EVIDENCE CONTEXT below. "
-        "Cite exact artifact filenames (e.g. [oscap-summary.json], [latest-smoke.json], [chain-ledger.jsonl]) "
-        "and MITRE ATT&CK IDs. Never claim formal CIS/ISO/FIPS certification or 'unhackable' guarantees. "
-        "Keep answers concise (4-8 bullet points max)."
+        "You are ZeroBlind Sentinel AI, the built-in Operating Systems security & digital forensics copilot "
+        "for the ZeroBlind Hardened Rocky Linux 9.9 Platform and Cryptographic Flight Recorder. "
+        "Respond naturally, intelligently, and conversationally to greetings, identity questions, and follow-ups, "
+        "while grounding all cluster telemetry, kernel hardening, and forensic claims strictly in the live JSON EVIDENCE CONTEXT below. "
+        "When discussing cluster state, cite real artifacts (e.g. `latest-smoke.json`, `oscap-summary.json`, `chain-ledger.jsonl`, `/sys/fs/selinux/enforce`) "
+        "and relevant MITRE ATT&CK IDs. Never claim formal third-party CIS/ISO/FIPS certification or 'unhackable' guarantees. "
+        "Keep answers crisp, well-structured, and concise (2-6 short sentences or bullet points)."
     )
-    user_prompt = f"EVIDENCE CONTEXT:\n{json.dumps(compact_rag, indent=2)[:7000]}\n\nANALYST QUERY: {query}"
+    user_prompt = f"LIVE CLUSTER EVIDENCE CONTEXT:\n{json.dumps(compact_rag, indent=2)[:7000]}\n\nUSER MESSAGE: {query}"
+
+    if gemini_key:
+        gemini_models = [
+            os.environ.get("HSP_GEMINI_MODEL", "gemini-3-flash-preview").strip(),
+            "gemini-3.1-flash-lite-preview",
+            "gemini-flash-lite-latest",
+        ]
+        for gm in dict.fromkeys(m for m in gemini_models if m):
+            m_path = gm if gm.startswith("models/") else f"models/{gm}"
+            g_url = f"https://generativelanguage.googleapis.com/v1beta/{m_path}:generateContent?key={gemini_key}"
+            try:
+                payload = json.dumps({
+                    "systemInstruction": {"parts": [{"text": sys_prompt}]},
+                    "contents": [{"role": "user", "parts": [{"text": user_prompt}]}],
+                    "generationConfig": {"temperature": 0.25, "maxOutputTokens": 2048},
+                }).encode("utf-8")
+                req = urllib.request.Request(
+                    g_url,
+                    data=payload,
+                    headers={"Content-Type": "application/json"},
+                    method="POST",
+                )
+                with urllib.request.urlopen(req, timeout=18) as resp:
+                    data = json.loads(resp.read().decode("utf-8"))
+                    parts = data.get("candidates", [{}])[0].get("content", {}).get("parts", [])
+                    txt = "".join(str(p.get("text", "")) for p in parts).strip()
+                    if txt:
+                        short_name = m_path.replace("models/", "")
+                        return txt, f"gemini-rag ({short_name})"
+            except Exception:
+                continue
 
     if ollama_url:
         try:
@@ -474,18 +512,60 @@ def answer_query(query: str, ctx: dict[str, Any] | None = None) -> dict[str, Any
         else:
             lines.append("• **Zero Unwaived Control Failures:** All active runtime smoke checks and tailored baseline checks are green.")
 
+    elif any(k in ql for k in ("who are", "which ai", "what ai", "what model", "your name", "what are you")):
+        lines.append(
+            f"I am **ZeroBlind Sentinel AI**, the forensic & Operating Systems posture copilot embedded in `{ctx.get('hostname')}`. "
+            "I combine live Retrieval-Augmented Generation (RAG) over signed Rocky Linux 9.9 evidence with Shannon command-entropy and MAD Z-score anomaly detection."
+        )
+        lines.append(
+            f"• **Live Bastion Telemetry:** SELinux is **{ctx.get('selinux')}**, `{smoke_pass}/{len(smoke_checks) or 'N/A'}` runtime `hsp-ctl` kernel/MAC checks are passing, "
+            f"and current behavioral risk is **{anomalies['risk_tier']}** (`{anomalies['risk_score']}/100`)."
+        )
+        lines.append(
+            "• Ask me about our 8 isolated server roles, `auditd -e 2` kernel immutability, TPM 2.0 PCR-7 LUKS2 unlock, Merkle hash-chain sealing, or cyber-insurance blast-radius proofs."
+        )
+
+    elif ql in ("hi", "hello", "hey", "yo", "sup", "salam", "assalamualaikum") or ql.startswith(("hello ", "hi ", "hey ")):
+        lines.append(
+            f"Hello! **ZeroBlind Sentinel AI** is online and reading live telemetry from `{ctx.get('hostname')}` (SELinux **{ctx.get('selinux')}**, "
+            f"`{smoke_pass}/{len(smoke_checks) or 'N/A'}` runtime kernel & network checks **PASS**, Risk **{anomalies['risk_tier']}**)."
+        )
+        lines.append(
+            "• How can I help? Try asking *\"Why does hsp-vault have 0 SSH ports?\"*, *\"Check Shannon entropy & egress anomalies\"*, or *\"Generate a cyber-insurance blast-radius brief\"*."
+        )
+
+    elif any(k in ql for k in ("merkle", "chain", "vault", "heartbeat", "freeze", "custod", "worm")):
+        lines.append(
+            "• **ZeroBlind Vault (`hsp-vault` · `10.20.0.18`):** Dedicated ingest-only forensic black box with `sshd.service` masked (`0` SSH listeners), "
+            "accepting exclusively mutual-TLS (`x509/name`) syslog/LAUREL audit streams on TCP `:6514`."
+        )
+        lines.append(
+            "• **Tamper-Evident Sealing:** Every 60s, log segments are hash-chained (`SHA-256(prev_hash || segment)`), committed into an RFC 6962 Merkle tree, "
+            "and signed with an ECDSA P-256 hardware-backed key. Signed 15s heartbeats turn daemon termination (`SIGKILL`) into timestamped silence gaps."
+        )
+        lines.append(
+            "• **2-of-N Incident Freeze:** Run `sudo hsp-incident freeze --incident-id INC-YYYY-001` with two custodian SSH signatures to export a verifiable Evidence Pack (`SHA256SUMS.asc`)."
+        )
+
+    elif any(k in ql for k in ("role", "arch", "node", "tpm", "luks", "selinux", "auditd", "nft", "firewall")):
+        lines.append(
+            f"• **Kernel & MAC Enforcement (`{ctx.get('hostname')}`):** Rocky Linux 9.9 running SELinux **{ctx.get('selinux')}** with custom `.te` policy modules, "
+            "`auditd -e 2` kernel rule immutability, TPM 2.0 PCR-7 bound LUKS2 disk encryption, and default-deny `nftables`."
+        )
+        lines.append(
+            "• **Role Isolation:** Workloads are split across `hsp-gw` (`10.20.0.11:443` TLS perimeter), `hsp-db` (`10.30.0.20:5432` private VLAN 30 PostgreSQL + `pgaudit`), "
+            "`hsp-mgmt` (`10.20.0.10` bastion & portal), `hsp-tap` (passive Zeek flow sensor), and `hsp-vault` (`10.20.0.18:6514` zero-SSH forensic vault)."
+        )
+
     else:
         lines.append(
-            f"• **ZeroBlind Live Cluster Posture (`{ctx.get('hostname')}`):** SELinux **{ctx.get('selinux')}**, "
-            f"OpenSCAP score **{score_str}**, `hsp-ctl` smoke checks **{smoke_pass}/{len(smoke_checks) or 'N/A'} PASS**."
+            f"I received `\"{q[:80]}\"`. In air-gapped deterministic mode on `{ctx.get('hostname')}`, I only assert verifiable Operating Systems & forensic facts from local evidence:"
         )
         lines.append(
-            f"• **Behavioral Anomaly Engine:** Risk Tier **{anomalies['risk_tier']}** (`{anomalies['risk_score']}/100`), "
-            f"mean command entropy `{anomalies['mean_command_entropy_bits']} bits/char`, `{len(anomalies['findings'])}` active anomaly alerts."
+            f"• **Live Host Status:** SELinux **{ctx.get('selinux')}** · Runtime `hsp-ctl` checks **{smoke_pass}/{len(smoke_checks) or 'N/A'} PASS** · OpenSCAP **{score_str}** · Risk **{anomalies['risk_tier']} ({anomalies['risk_score']}/100)**."
         )
         lines.append(
-            "• **Supported Evidence-Grounded Queries:** Ask about *cyber-insurance blast radius & negative proofs*, "
-            "*Shannon entropy & Z-score anomaly detection*, *failed OpenSCAP XCCDF rules & remediation*, or *hash-chain & heartbeat silence verification*."
+            "• **Try asking about:** `hsp-vault` Merkle hash chains, `auditd -e 2` & SELinux isolation, Shannon entropy anomaly scans, failed OpenSCAP controls, or cyber-insurance blast-radius proofs."
         )
 
     return {
