@@ -376,4 +376,8 @@ def main():
 
 
 if __name__ == "__main__":
+    native_bin = "/usr/local/bin/hsp-vault-sealer"
+    needs_tsa = any(a.startswith("--tsa-") for a in sys.argv[1:]) or bool(os.environ.get("HSP_TSA_URL", "").strip())
+    if os.name == "posix" and not needs_tsa and os.path.isfile(native_bin) and os.access(native_bin, os.X_OK):
+        os.execv(native_bin, [native_bin] + sys.argv[1:])
     main()

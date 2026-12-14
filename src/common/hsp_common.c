@@ -198,6 +198,104 @@ int hsp_exec_capture(const char *const argv[], char *out_buf, size_t out_len) {
     return -1;
 }
 
+int hsp_exec_pipe_io(const char *const argv[],
+                     const uint8_t *in_data, size_t in_len,
+                     uint8_t *out_buf, size_t out_cap, size_t *out_len) {
+    if (!argv || !argv[0]) {
+        return -1;
+    }
+    if (out_len) {
+        *out_len = 0;
+    }
+
+    int in_pipe[2] = {-1, -1};
+    int out_pipe[2] = {-1, -1};
+    if (pipe(in_pipe) != 0) {
+        return -1;
+    }
+    if (pipe(out_pipe) != 0) {
+        close(in_pipe[0]);
+        close(in_pipe[1]);
+        return -1;
+    }
+
+    pid_t pid = fork();
+    if (pid < 0) {
+        close(in_pipe[0]);
+        close(in_pipe[1]);
+        close(out_pipe[0]);
+        close(out_pipe[1]);
+        return -1;
+    }
+
+    if (pid == 0) {
+        /* Child process: connect stdin to in_pipe[0], stdout to out_pipe[1] */
+        dup2(in_pipe[0], STDIN_FILENO);
+        dup2(out_pipe[1], STDOUT_FILENO);
+        int devnull = open("/dev/null", O_WRONLY);
+        if (devnull >= 0) {
+            dup2(devnull, STDERR_FILENO);
+            if (devnull > 2) close(devnull);
+        }
+        close(in_pipe[0]);
+        close(in_pipe[1]);
+        close(out_pipe[0]);
+        close(out_pipe[1]);
+
+        char *const envp[] = {
+            "PATH=/usr/sbin:/usr/bin:/sbin:/bin",
+            "LC_ALL=C",
+            NULL
+        };
+        execve(argv[0], (char *const *)argv, envp);
+        _exit(127);
+    }
+
+    /* Parent process: write payload to child stdin, close write end to signal EOF */
+    close(in_pipe[0]);
+    close(out_pipe[1]);
+
+    size_t sent = 0;
+    while (in_data && sent < in_len) {
+        ssize_t n = write(in_pipe[1], in_data + sent, in_len - sent);
+        if (n < 0) {
+            if (errno == EINTR) continue;
+            break;
+        }
+        sent += (size_t)n;
+    }
+    close(in_pipe[1]);
+
+    size_t got = 0;
+    uint8_t discard[256];
+    for (;;) {
+        ssize_t n;
+        if (out_buf && got < out_cap) {
+            n = read(out_pipe[0], out_buf + got, out_cap - got);
+        } else {
+            n = read(out_pipe[0], discard, sizeof(discard));
+        }
+        if (n < 0) {
+            if (errno == EINTR) continue;
+            break;
+        }
+        if (n == 0) break;
+        if (out_buf && got < out_cap) {
+            got += (size_t)n;
+        }
+    }
+    close(out_pipe[0]);
+    if (out_len) {
+        *out_len = got;
+    }
+
+    int status = 0;
+    while (waitpid(pid, &status, 0) < 0) {
+        if (errno != EINTR) return -1;
+    }
+    return WIFEXITED(status) ? WEXITSTATUS(status) : -1;
+}
+
 int hsp_drop_privileges(const char *username) {
     if (!username || username[0] == '\0') {
         return -1;

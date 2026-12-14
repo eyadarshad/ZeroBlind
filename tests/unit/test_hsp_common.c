@@ -1,4 +1,5 @@
 #include "hsp_common.h"
+#include "hsp_sha256.h"
 
 #include <assert.h>
 #include <stdio.h>
@@ -45,11 +46,30 @@ static void test_timestamp(void) {
     assert(ts[4] == '-' && ts[10] == 'T' && ts[19] == 'Z');
 }
 
+static void test_sha256_and_base64(void) {
+    char hex[65];
+    /* NIST FIPS 180-4 test vectors */
+    hsp_sha256_hex("", 0, hex);
+    assert(strcmp(hex, "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855") == 0);
+    hsp_sha256_hex("abc", 3, hex);
+    assert(strcmp(hex, "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad") == 0);
+
+    const uint8_t sample[] = {0x48, 0x53, 0x50, 0x21, 0x00, 0xff};
+    char b64[64];
+    size_t blen = hsp_base64_encode(sample, sizeof(sample), b64, sizeof(b64));
+    assert(blen > 0);
+    uint8_t dec[64];
+    int dlen = hsp_base64_decode(b64, dec, sizeof(dec));
+    assert(dlen == (int)sizeof(sample));
+    assert(memcmp(dec, sample, sizeof(sample)) == 0);
+}
+
 int main(void) {
     test_json_escape();
     test_trim();
     test_redaction_pipeline();
     test_timestamp();
-    printf("[PASS] All HSP C11 common unit tests passed (ASan/UBSan clean).\n");
+    test_sha256_and_base64();
+    printf("[PASS] All HSP C11 common, SHA-256 & Base64 unit tests passed (ASan/UBSan clean).\n");
     return 0;
 }

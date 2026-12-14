@@ -18,6 +18,9 @@ echo " Kernel          : $(uname -r)"
 echo " SELinux         : $(getenforce 2>/dev/null || echo unknown)"
 echo " Reboot Required : $REBOOT"
 echo " Disk Usage (/)  : $(df -h / | awk 'NR==2 {print $5 " used (" $4 " free)"}')"
+if [[ -x /usr/local/bin/hsp-sysmon ]]; then
+    /usr/local/bin/hsp-sysmon
+fi
 echo " Services        :"
 for s in sshd nftables auditd rsyslog nginx hsp-backend postgresql wazuh-agent wazuh-manager; do
     if systemctl list-unit-files "${s}.service" 2>/dev/null | grep -q "${s}.service"; then

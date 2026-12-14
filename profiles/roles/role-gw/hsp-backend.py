@@ -4,9 +4,14 @@ HSP Role A Sample Internal Application Backend (127.0.0.1:8080 only).
 Demonstrates end-to-end TLS reverse proxy traffic through hardened Nginx on hsp-gw.
 """
 import json
+import os
 import socket
+import sys
 from datetime import datetime, timezone
 from http.server import BaseHTTPRequestHandler, HTTPServer
+
+
+NATIVE_C_BIN = "/usr/local/bin/hsp-backend"
 
 
 class BackendHandler(BaseHTTPRequestHandler):
@@ -31,4 +36,6 @@ class BackendHandler(BaseHTTPRequestHandler):
 
 
 if __name__ == "__main__":
+    if os.name == "posix" and os.path.isfile(NATIVE_C_BIN) and os.access(NATIVE_C_BIN, os.X_OK):
+        os.execv(NATIVE_C_BIN, [NATIVE_C_BIN] + sys.argv[1:])
     HTTPServer(("127.0.0.1", 8080), BackendHandler).serve_forever()

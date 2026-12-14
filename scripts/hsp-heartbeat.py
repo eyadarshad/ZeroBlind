@@ -145,4 +145,7 @@ def main():
 
 
 if __name__ == "__main__":
+    native_bin = "/usr/local/bin/hsp-heartbeat"
+    if os.name == "posix" and os.path.isfile(native_bin) and os.access(native_bin, os.X_OK):
+        os.execv(native_bin, [native_bin] + sys.argv[1:])
     main()

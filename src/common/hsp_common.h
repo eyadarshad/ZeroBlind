@@ -41,6 +41,12 @@ ssize_t hsp_read_file_small(const char *path, char *buf, size_t buf_len);
  * Returns child exit code (>= 0) or -1 on error. */
 int hsp_exec_capture(const char *const argv[], char *out_buf, size_t out_len);
 
+/* Bidirectional pipe IPC helper: sends in_data to child stdin, reads raw bytes from child stdout.
+ * Uses two POSIX pipes + fork()/dup2()/execve()/waitpid(). Returns child exit code or -1. */
+int hsp_exec_pipe_io(const char *const argv[],
+                     const uint8_t *in_data, size_t in_len,
+                     uint8_t *out_buf, size_t out_cap, size_t *out_len);
+
 /* Drop privileges to named unprivileged user/group (setgid + setgroups + setuid) */
 int hsp_drop_privileges(const char *username);
 
