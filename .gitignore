@@ -1,35 +1,67 @@
-# Build output
+# Documentation (keep only root README.md on GitHub)
+docs/
+*.md
+!/README.md
+*.pdf
+*.docx
+*.pptx
+*.txt
+
+# C build artifacts
 build/bin/
 build/tests/
 build/dist/
 build/rpmbuild/
 build/images/
 build/release-evidence/
+*.o
+*.a
+*.so
+*.out
 
-# Frontend build artifacts
+# Frontend build output and dependencies
 ui/node_modules/
 ui/dist/
+ui/.vite/
 *.tsbuildinfo
 
-# Generated VMware lab (recreate with vmware/setup-vmware-lab.ps1)
+# Generated virtual machine labs and disk images
 vmware/vms/
 vmware/seed-isos/
 vmware/iso/
 vmware/ova/
+HyperV-Lab/
 *.vmdk
+*.vhdx
+*.vhd
 *.iso
 *.ova
 *.lck/
 
-# Python / OS noise
+# Python and test caches
 __pycache__/
 *.pyc
-.DS_Store
-Thumbs.db
+*.pyo
+.pytest_cache/
+.venv/
+venv/
 
-# Never commit secrets or generated cluster PKI
+# Secrets, private keys, and generated PKI
+.env
+.env.*
 .cluster-pki/
 vmware/.cluster-pki/
 *.key
 *.pem
+*.p12
+*.pfx
+*.sig
 backup-passphrase.key
+
+# OS, editor, and browser automation artifacts
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+*.swp
+.playwright-mcp/
