@@ -647,12 +647,15 @@ def main() -> None:
 
         def _send_json(self, obj: dict, code: int = 200) -> None:
             raw = json.dumps(obj).encode("utf-8")
-            self.send_response(code)
-            self.send_header("Content-Type", "application/json; charset=utf-8")
-            self.send_header("Cache-Control", "no-store")
-            self.send_header("Content-Length", str(len(raw)))
-            self.end_headers()
-            self.wfile.write(raw)
+            try:
+                self.send_response(code)
+                self.send_header("Content-Type", "application/json; charset=utf-8")
+                self.send_header("Cache-Control", "no-store")
+                self.send_header("Content-Length", str(len(raw)))
+                self.end_headers()
+                self.wfile.write(raw)
+            except (BrokenPipeError, ConnectionResetError, ConnectionAbortedError):
+                return
 
         def _serve_local_static(self, clean_path: str) -> bool:
             if not LOCAL_UI_DIST.is_dir():
@@ -667,11 +670,14 @@ def main() -> None:
                 return False
             raw = candidate.read_bytes()
             ctype, _ = mimetypes.guess_type(str(candidate))
-            self.send_response(200)
-            self.send_header("Content-Type", ctype or "application/octet-stream")
-            self.send_header("Content-Length", str(len(raw)))
-            self.end_headers()
-            self.wfile.write(raw)
+            try:
+                self.send_response(200)
+                self.send_header("Content-Type", ctype or "application/octet-stream")
+                self.send_header("Content-Length", str(len(raw)))
+                self.end_headers()
+                self.wfile.write(raw)
+            except (BrokenPipeError, ConnectionResetError, ConnectionAbortedError):
+                pass
             return True
 
         def _read_json_body(self) -> dict | None:
@@ -693,12 +699,15 @@ def main() -> None:
                 resp = tunnel.request("GET", self.path, port=args.api_port)
                 if resp and int(resp.get("status", 500)) == 200:
                     raw = base64.b64decode(resp.get("body_b64", ""))
-                    self.send_response(200)
-                    self.send_header("Content-Type", "application/json; charset=utf-8")
-                    self.send_header("Cache-Control", "no-store")
-                    self.send_header("Content-Length", str(len(raw)))
-                    self.end_headers()
-                    self.wfile.write(raw)
+                    try:
+                        self.send_response(200)
+                        self.send_header("Content-Type", "application/json; charset=utf-8")
+                        self.send_header("Cache-Control", "no-store")
+                        self.send_header("Content-Length", str(len(raw)))
+                        self.end_headers()
+                        self.wfile.write(raw)
+                    except (BrokenPipeError, ConnectionResetError, ConnectionAbortedError):
+                        pass
                     return
                 self._send_json(
                     {
@@ -716,14 +725,17 @@ def main() -> None:
             resp = tunnel.request("GET", self.path, port=args.remote_port)
             if resp and int(resp.get("status", 500)) == 200:
                 raw = base64.b64decode(resp.get("body_b64", ""))
-                self.send_response(200)
-                for hk, hv in resp.get("headers", []):
-                    if hk.lower() == "content-length":
-                        continue
-                    self.send_header(hk, hv)
-                self.send_header("Content-Length", str(len(raw)))
-                self.end_headers()
-                self.wfile.write(raw)
+                try:
+                    self.send_response(200)
+                    for hk, hv in resp.get("headers", []):
+                        if hk.lower() == "content-length":
+                            continue
+                        self.send_header(hk, hv)
+                    self.send_header("Content-Length", str(len(raw)))
+                    self.end_headers()
+                    self.wfile.write(raw)
+                except (BrokenPipeError, ConnectionResetError, ConnectionAbortedError):
+                    pass
                 return
 
             if not self._serve_local_static(clean):
