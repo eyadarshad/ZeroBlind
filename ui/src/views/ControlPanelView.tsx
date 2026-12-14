@@ -550,7 +550,10 @@ export function ControlPanelView({ status, onReturnToPitch }: ControlPanelViewPr
                 <button
                   key={t.id}
                   type="button"
-                  onClick={() => setTab(t.id)}
+                  onClick={() => {
+                    setTab(t.id)
+                    window.scrollTo({ top: 0, behavior: 'auto' })
+                  }}
                   className={`relative flex shrink-0 cursor-pointer items-center gap-1.5 rounded-[9px] px-2.5 py-1.5 text-xs font-medium transition-colors sm:px-3 ${
                     active ? 'text-[#181614]' : 'text-[#6E665C] hover:text-[#181614]'
                   }`}
