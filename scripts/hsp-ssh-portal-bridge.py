@@ -221,11 +221,7 @@ class PersistentNodeShell:
             stdin=subprocess.PIPE,
             stdout=subprocess.PIPE,
             stderr=subprocess.STDOUT,
-            text=True,
-            encoding="utf-8",
-            errors="replace",
-            newline="\n",
-            bufsize=1,
+            bufsize=0,
         )
         return True
 
@@ -251,7 +247,7 @@ class PersistentNodeShell:
                 f"printf '\\n{marker}:%d:%s\\n' \"$__zb_rc\" \"$PWD\"\n"
             )
             try:
-                self._proc.stdin.write(wrapped)
+                self._proc.stdin.write(wrapped.encode("utf-8"))
                 self._proc.stdin.flush()
             except Exception as exc:
                 self._reset()
@@ -272,7 +268,8 @@ class PersistentNodeShell:
             def reader() -> None:
                 try:
                     assert self._proc is not None and self._proc.stdout is not None
-                    for raw_line in self._proc.stdout:
+                    for raw_bytes in self._proc.stdout:
+                        raw_line = raw_bytes.decode("utf-8", errors="replace")
                         if raw_line.startswith(f"{marker}:"):
                             parts = raw_line.strip().split(":", 2)
                             holder["rc"] = int(parts[1]) if len(parts) > 1 and parts[1].lstrip("-").isdigit() else 0
@@ -375,7 +372,6 @@ class SingleSshRpcTunnel:
             stderr=subprocess.DEVNULL,
             text=True,
             encoding="utf-8",
-            newline="\n",
             bufsize=1,
         )
         return True
