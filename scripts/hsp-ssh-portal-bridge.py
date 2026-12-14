@@ -224,6 +224,7 @@ class PersistentNodeShell:
             text=True,
             encoding="utf-8",
             errors="replace",
+            newline="\n",
             bufsize=1,
         )
         return True
@@ -374,6 +375,7 @@ class SingleSshRpcTunnel:
             stderr=subprocess.DEVNULL,
             text=True,
             encoding="utf-8",
+            newline="\n",
             bufsize=1,
         )
         return True
