@@ -1,11 +1,14 @@
-# Documentation (keep only root README.md on GitHub)
+# Documentation (keep only READMEs on GitHub)
 docs/
 *.md
 !/README.md
+!/banking-app/README.md
 *.pdf
 *.docx
 *.pptx
 *.txt
+!/banking-app/backend/requirements.txt
+!/banking-app/backend/requirements-dev.txt
 
 # C build artifacts
 build/bin/
@@ -49,6 +52,7 @@ venv/
 # Secrets, private keys, and generated PKI
 .env
 .env.*
+!/banking-app/backend/.env.example
 .cluster-pki/
 vmware/.cluster-pki/
 *.key

@@ -1,0 +1,28 @@
+[Unit]
+Description=ZeroBlind Digital Banking FastAPI Application Service (127.0.0.1:8000)
+After=network-online.target rsyslog.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=hspbank
+Group=hspbank
+WorkingDirectory=/opt/hsp-bank/backend
+EnvironmentFile=/etc/hsp-bank/backend.env
+ExecStart=/opt/hsp-bank/venv/bin/uvicorn app.main:app --host 127.0.0.1 --port 8000 --workers 2
+Restart=on-failure
+RestartSec=5
+
+# Sandboxing aligned with ZeroBlind host hardening
+NoNewPrivileges=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectSystem=strict
+ProtectHome=yes
+CapabilityBoundingSet=
+RestrictNamespaces=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+
+[Install]
+WantedBy=multi-user.target

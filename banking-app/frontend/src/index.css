@@ -1,0 +1,200 @@
+@import "tailwindcss";
+
+@layer base {
+  :root {
+    --font-sans: "SF Pro Text", "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
+    --font-display: "SF Pro Display", "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
+    --font-mono: "SF Mono", "JetBrains Mono", "Cascadia Code", ui-monospace, monospace;
+
+    /* Default Theme: Warm Apple + Tactile Ceramic Clay (Light) */
+    --bg-canvas: #f7f4ee;
+    --bg-elevated: #ffffff;
+    --bg-clay: #f2ece2;
+    --bg-well: #ebe3d6;
+    --bg-glass: rgba(250, 247, 242, 0.78);
+    --text-primary: #171513;
+    --text-secondary: #5c554c;
+    --text-muted: #8a8175;
+    --border-soft: rgba(23, 21, 19, 0.08);
+    --border-strong: rgba(23, 21, 19, 0.14);
+    --accent-copper: #b85635;
+    --accent-copper-soft: rgba(184, 86, 53, 0.11);
+    --accent-emerald: #1b7a50;
+    --accent-emerald-soft: rgba(27, 122, 80, 0.12);
+    --accent-rose: #b8372e;
+    --accent-rose-soft: rgba(184, 55, 46, 0.11);
+
+    /* Multi-layer tactile clay elevation */
+    --clay-shadow:
+      0 18px 40px -16px rgba(42, 34, 24, 0.14),
+      0 4px 12px -2px rgba(42, 34, 24, 0.06),
+      inset 0 2px 3px rgba(255, 255, 255, 0.92),
+      inset 0 -3px 6px rgba(214, 204, 188, 0.35);
+
+    --clay-well-shadow:
+      inset 0 3px 8px rgba(42, 34, 24, 0.08),
+      inset 0 -1px 2px rgba(255, 255, 255, 0.75);
+
+    --clay-pill-shadow:
+      0 8px 20px -6px rgba(42, 34, 24, 0.15),
+      inset 0 1px 2px rgba(255, 255, 255, 0.9),
+      inset 0 -2px 4px rgba(208, 197, 178, 0.35);
+
+    --ink-x: 92%;
+    --ink-y: 36px;
+    --ink-r: 150vmax;
+  }
+
+  html[data-theme="dark"] {
+    /* Dark Theme: Obsidian Slate Clay */
+    --bg-canvas: #0d0f14;
+    --bg-elevated: #171a22;
+    --bg-clay: #1d212b;
+    --bg-well: #12151c;
+    --bg-glass: rgba(19, 22, 29, 0.80);
+    --text-primary: #f5f1ea;
+    --text-secondary: #b5aea3;
+    --text-muted: #7f7970;
+    --border-soft: rgba(245, 241, 234, 0.08);
+    --border-strong: rgba(245, 241, 234, 0.15);
+    --accent-copper: #e08a64;
+    --accent-copper-soft: rgba(224, 138, 100, 0.16);
+    --accent-emerald: #3cd08f;
+    --accent-emerald-soft: rgba(60, 208, 143, 0.15);
+    --accent-rose: #f06d64;
+    --accent-rose-soft: rgba(240, 109, 100, 0.15);
+
+    --clay-shadow:
+      0 22px 46px -14px rgba(0, 0, 0, 0.65),
+      0 4px 14px -2px rgba(0, 0, 0, 0.4),
+      inset 0 1px 2px rgba(255, 255, 255, 0.08),
+      inset 0 -3px 8px rgba(0, 0, 0, 0.45);
+
+    --clay-well-shadow:
+      inset 0 4px 10px rgba(0, 0, 0, 0.55),
+      inset 0 -1px 1px rgba(255, 255, 255, 0.05);
+
+    --clay-pill-shadow:
+      0 10px 24px -8px rgba(0, 0, 0, 0.6),
+      inset 0 1px 1px rgba(255, 255, 255, 0.1);
+  }
+
+  * {
+    box-sizing: border-box;
+  }
+
+  html {
+    font-family: var(--font-sans);
+    background-color: var(--bg-canvas);
+    color: var(--text-primary);
+    scroll-behavior: smooth;
+    overscroll-behavior-y: none;
+  }
+
+  body {
+    margin: 0;
+    min-height: 100vh;
+    background-color: var(--bg-canvas);
+    color: var(--text-primary);
+    overflow-x: hidden;
+    -webkit-font-smoothing: antialiased;
+  }
+}
+
+/* ==========================================================================
+   INK-SPREADING THEME TRANSITION (View Transitions API radial ink bloom)
+   ========================================================================== */
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+
+::view-transition-old(root) {
+  z-index: 1;
+}
+
+::view-transition-new(root) {
+  z-index: 9999;
+  animation: zb-ink-spread 0.72s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes zb-ink-spread {
+  from {
+    clip-path: circle(0px at var(--ink-x) var(--ink-y));
+  }
+  to {
+    clip-path: circle(var(--ink-r) at var(--ink-x) var(--ink-y));
+  }
+}
+
+/* ==========================================================================
+   TACTILE APPLE + CLAY SURFACES & 3D DEPTH
+   ========================================================================== */
+.clay-surface {
+  background-color: var(--bg-elevated);
+  border: 1px solid var(--border-soft);
+  border-radius: 26px;
+  box-shadow: var(--clay-shadow);
+}
+
+.clay-soft {
+  background-color: var(--bg-clay);
+  border: 1px solid var(--border-soft);
+  border-radius: 22px;
+  box-shadow: var(--clay-shadow);
+}
+
+.clay-well {
+  background-color: var(--bg-well);
+  border: 1px solid var(--border-soft);
+  border-radius: 16px;
+  box-shadow: var(--clay-well-shadow);
+}
+
+.clay-pill {
+  background-color: var(--bg-elevated);
+  border: 1px solid var(--border-soft);
+  border-radius: 999px;
+  box-shadow: var(--clay-pill-shadow);
+}
+
+.apple-glass-nav {
+  background-color: var(--bg-glass);
+  backdrop-filter: blur(22px) saturate(160%);
+  -webkit-backdrop-filter: blur(22px) saturate(160%);
+  border: 1px solid var(--border-soft);
+  box-shadow: var(--clay-shadow);
+}
+
+.stage-3d {
+  perspective: 1400px;
+  perspective-origin: 50% 45%;
+}
+
+.preserve-3d {
+  transform-style: preserve-3d;
+}
+
+.font-display {
+  font-family: var(--font-display);
+}
+
+.font-mono-num {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Gentle radial dot field background texture */
+.canvas-backdrop {
+  background-color: var(--bg-canvas);
+  background-image:
+    radial-gradient(ellipse 65% 45% at 15% -5%, var(--accent-copper-soft), transparent 65%),
+    radial-gradient(ellipse 55% 40% at 88% 12%, var(--accent-emerald-soft), transparent 65%),
+    radial-gradient(rgba(128, 120, 110, 0.09) 1px, transparent 1px);
+  background-size: 100% 100%, 100% 100%, 28px 28px;
+}
