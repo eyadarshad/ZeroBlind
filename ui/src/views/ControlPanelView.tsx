@@ -89,6 +89,7 @@ interface ClusterHealthPayload {
   fault_count: number
   faults: ClusterFault[]
   nodes: ClusterNodeHealth[]
+  public_demo_readonly?: boolean
 }
 
 interface TerminalEntry {
@@ -503,7 +504,15 @@ export function ControlPanelView({ status, onReturnToPitch }: ControlPanelViewPr
     return true
   })
 
-  const TABS: Array<{ id: ConsoleTab; label: string; icon: React.ReactNode }> = [
+  const isReadOnlyDemo = Boolean(status.public_demo_readonly || clusterHealth?.public_demo_readonly)
+
+  useEffect(() => {
+    if (isReadOnlyDemo && (tab === 'actions' || tab === 'terminals')) {
+      setTab('copilot')
+    }
+  }, [isReadOnlyDemo, tab])
+
+  const ALL_TABS: Array<{ id: ConsoleTab; label: string; icon: React.ReactNode }> = [
     { id: 'copilot', label: 'Sentinel AI', icon: <Sparkles className="h-3.5 w-3.5" /> },
     { id: 'actions', label: 'Actions', icon: <Play className="h-3.5 w-3.5" /> },
     { id: 'terminals', label: '4 OS Terminals', icon: <Terminal className="h-3.5 w-3.5" /> },
@@ -511,6 +520,7 @@ export function ControlPanelView({ status, onReturnToPitch }: ControlPanelViewPr
     { id: 'controls', label: 'Controls', icon: <SlidersHorizontal className="h-3.5 w-3.5" /> },
     { id: 'telemetry', label: 'Telemetry', icon: <Activity className="h-3.5 w-3.5" /> }
   ]
+  const TABS = isReadOnlyDemo ? ALL_TABS.filter((t) => t.id !== 'actions' && t.id !== 'terminals') : ALL_TABS
 
   return (
     <div className="zb-clay-surface min-h-screen selection:bg-[#181614] selection:text-[#FAF8F4]">
@@ -601,6 +611,21 @@ export function ControlPanelView({ status, onReturnToPitch }: ControlPanelViewPr
       </header>
 
       <div className="mx-auto max-w-6xl px-4 pt-5 pb-10 sm:px-6">
+        {isReadOnlyDemo && (
+          <div className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-[#D7E8DF] bg-[#EAF4EE] px-4 py-2.5 text-xs text-[#1F7A4C]">
+            <div className="flex items-center gap-2 font-medium">
+              <Lock className="h-3.5 w-3.5" />
+              <span>
+                Public Read-Only Demonstration Mode: Sentinel AI, live VM health, controls, and telemetry are visible.
+                OS terminals, security test runners, and VM power controls are disabled.
+              </span>
+            </div>
+            <span className="rounded-full bg-[#FFFFFF] px-2.5 py-0.5 font-mono-tech text-[10px] font-semibold">
+              READ-ONLY
+            </span>
+          </div>
+        )}
+
         {/* LIVE FAULT / EXCEPTION ALERT BANNER (Throws visible exception whenever any OS or invariant is broken) */}
         <AnimatePresence>
           {allFaults.length > 0 && (

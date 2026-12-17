@@ -629,6 +629,11 @@ def main() -> None:
     p.add_argument("--remote-port", type=int, default=9450)
     p.add_argument("--api-port", type=int, default=9443)
     p.add_argument("--local-port", type=int, default=9443)
+    p.add_argument(
+        "--public-demo-readonly",
+        action="store_true",
+        help="Restrict portal to read-only public demo mode (disables OS terminals, security test runners, and VM power controls).",
+    )
     args = p.parse_args()
 
     gemini_key = resolve_gemini_key()
@@ -692,13 +697,22 @@ def main() -> None:
         def do_GET(self) -> None:
             clean = self.path.split("?", 1)[0]
             if clean == "/api/cluster/health":
-                self._send_json(evaluate_cluster_health(tunnel))
+                payload = evaluate_cluster_health(tunnel)
+                payload["public_demo_readonly"] = bool(args.public_demo_readonly)
+                self._send_json(payload)
                 return
 
             if clean in ("/api/status", "/api/ai/insights"):
                 resp = tunnel.request("GET", self.path, port=args.api_port)
                 if resp and int(resp.get("status", 500)) == 200:
                     raw = base64.b64decode(resp.get("body_b64", ""))
+                    if clean == "/api/status":
+                        try:
+                            obj = json.loads(raw.decode("utf-8"))
+                            obj["public_demo_readonly"] = bool(args.public_demo_readonly)
+                            raw = json.dumps(obj).encode("utf-8")
+                        except Exception:
+                            pass
                     try:
                         self.send_response(200)
                         self.send_header("Content-Type", "application/json; charset=utf-8")
@@ -716,6 +730,7 @@ def main() -> None:
                         "selinux": "Unreachable",
                         "oscap_score": None,
                         "read_only": True,
+                        "public_demo_readonly": bool(args.public_demo_readonly),
                     },
                     503,
                 )
@@ -749,6 +764,17 @@ def main() -> None:
                 return
 
             if clean == "/api/terminal/exec":
+                if args.public_demo_readonly:
+                    self._send_json(
+                        {
+                            "ok": False,
+                            "exit_code": 403,
+                            "error": "PUBLIC_DEMO_READONLY",
+                            "output": "Browser OS terminals are disabled in Public Read-Only Demo Mode.",
+                        },
+                        403,
+                    )
+                    return
                 node = str(body_obj.get("node", "hsp-mgmt")).strip()
                 cmd = str(body_obj.get("cmd", "")).strip()[:800]
                 if node == "hsp-vault":
@@ -796,6 +822,17 @@ def main() -> None:
                 return
 
             if clean == "/api/actions/run":
+                if args.public_demo_readonly:
+                    self._send_json(
+                        {
+                            "ok": False,
+                            "exit_code": 403,
+                            "error": "PUBLIC_DEMO_READONLY",
+                            "output": "Security test execution and VM power actions are disabled in Public Read-Only Demo Mode.",
+                        },
+                        403,
+                    )
+                    return
                 action = str(body_obj.get("action", "")).strip()
                 target_node = str(body_obj.get("node", "hsp-vault")).strip()
 
@@ -952,9 +989,10 @@ def main() -> None:
 
     srv = ThreadingHTTPServer(("127.0.0.1", args.local_port), ProxyHandler)
     ai_label = "Gemini Live RAG ACTIVE" if gemini_key else "Air-Gapped Deterministic RAG"
+    mode_label = "PUBLIC READ-ONLY DEMO" if args.public_demo_readonly else "FULL ADMIN BRIDGE"
     print(
         f"[ZEROBLIND-PORTAL] Ready at http://127.0.0.1:{args.local_port}/ "
-        f"(Control Console: http://127.0.0.1:{args.local_port}/console | AI: {ai_label})",
+        f"(Control Console: http://127.0.0.1:{args.local_port}/console | Mode: {mode_label} | AI: {ai_label})",
         flush=True,
     )
     try:

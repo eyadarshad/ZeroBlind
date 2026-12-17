@@ -11,6 +11,7 @@ export interface ClusterStatus {
   oscap_rules: OscapRule[]
   telemetry: TelemetryEvent[]
   live: boolean
+  public_demo_readonly?: boolean
 }
 
 export type ClusterStatusState = ClusterStatus
@@ -55,7 +56,8 @@ export function useClusterStatus(): ClusterStatus {
             Array.isArray(payload.telemetry) && payload.telemetry.length > 0
               ? payload.telemetry
               : SAMPLE_TELEMETRY,
-          live: true
+          live: true,
+          public_demo_readonly: Boolean(payload.public_demo_readonly)
         })
       })
       .catch(() => {
