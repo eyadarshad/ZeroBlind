@@ -5,7 +5,7 @@
 <h1 align="center">ZeroBlind</h1>
 
 <p align="center">
-  Role-isolated Rocky Linux 9.9 server platform and tamper-evident post-breach flight recorder.
+  Role-isolated Rocky Linux 9.9 server platform with a tamper-evident post-breach flight recorder.
 </p>
 
 ---
